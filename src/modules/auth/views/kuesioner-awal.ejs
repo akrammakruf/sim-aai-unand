@@ -1,0 +1,111 @@
+<div class="min-h-screen flex items-center justify-center p-4 sm:p-8 bg-[#F8FAFC]"
+     x-data="{
+       q1: '',
+       q2: '',
+       alasan: '',
+       submitting: false
+     }">
+  <div class="w-full max-w-2xl bg-white rounded-3xl shadow-[0_8px_30px_rgb(15,23,42,0.05)] border border-slate-200/90 overflow-hidden">
+    <!-- Banner Atas -->
+    <div class="bg-[#06281E] text-white px-7 py-6 border-b border-emerald-900">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-400/15 border border-emerald-300/25 text-emerald-200 text-[11px] font-bold uppercase tracking-wider">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+        Langkah 2 dari 2 &bull; Pemetaan Awal Peserta
+      </div>
+      <h1 class="mt-3 text-xl sm:text-2xl font-extrabold tracking-tight">Refleksi Pemahaman Dasar Keislaman</h1>
+      <p class="text-xs text-emerald-100/75 mt-1 leading-relaxed">
+        Selamat datang, <span class="font-bold text-white"><%= currentUser ? currentUser.display_name : 'Peserta' %></span>. Jawab 2 pertanyaan singkat berikut secara jujur sebagai bahan pendampingan awal bersama Asisten &amp; Pembina.
+      </p>
+    </div>
+
+    <div class="p-7 sm:p-8">
+      <% if (flash) { %>
+        <div class="mb-5 p-3.5 rounded-2xl text-xs font-semibold border <%= flash.type === 'error' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800' %>">
+          <%= flash.message %>
+        </div>
+      <% } %>
+
+      <form action="/auth/kuesioner-awal" method="POST" @submit="submitting = true" class="space-y-6">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+        <!-- Pertanyaan 1 -->
+        <div class="p-5 rounded-2xl bg-slate-50/80 border border-slate-200/90 space-y-3">
+          <div class="flex items-start gap-3">
+            <span class="w-7 h-7 rounded-xl bg-emerald-700 text-white font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+              01
+            </span>
+            <div>
+              <p class="text-sm font-extrabold text-slate-900 leading-snug">
+                &ldquo;Semua agama itu benar selagi kita jalankan sebaiknya.&rdquo;
+              </p>
+              <p class="text-xs text-slate-500 mt-1">Bagaimana pandangan Anda terhadap pernyataan tersebut?</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <label class="cursor-pointer flex items-center gap-3 p-3.5 rounded-xl border transition"
+                   :class="q1 === 'benar' ? 'bg-emerald-50 border-emerald-600 ring-1 ring-emerald-600/30 text-emerald-950' : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'">
+              <input type="radio" name="jawaban_semua_agama" value="benar" x-model="q1" required class="accent-emerald-700 w-4 h-4" />
+              <span class="text-xs font-bold">Benar</span>
+            </label>
+
+            <label class="cursor-pointer flex items-center gap-3 p-3.5 rounded-xl border transition"
+                   :class="q1 === 'tidak' ? 'bg-emerald-50 border-emerald-600 ring-1 ring-emerald-600/30 text-emerald-950' : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'">
+              <input type="radio" name="jawaban_semua_agama" value="tidak" x-model="q1" required class="accent-emerald-700 w-4 h-4" />
+              <span class="text-xs font-bold">Tidak</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Pertanyaan 2 -->
+        <div class="p-5 rounded-2xl bg-slate-50/80 border border-slate-200/90 space-y-3.5">
+          <div class="flex items-start gap-3">
+            <span class="w-7 h-7 rounded-xl bg-emerald-700 text-white font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+              02
+            </span>
+            <div>
+              <p class="text-sm font-extrabold text-slate-900 leading-snug">
+                &ldquo;Perempuan tidak perlu berjilbab, yang penting hatinya yang berjilbab.&rdquo;
+              </p>
+              <p class="text-xs text-slate-500 mt-1">Pilih sikap Anda dan tuliskan alasan singkat di bawahnya.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <label class="cursor-pointer flex items-center gap-3 p-3.5 rounded-xl border transition"
+                   :class="q2 === 'setuju' ? 'bg-emerald-50 border-emerald-600 ring-1 ring-emerald-600/30 text-emerald-950' : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'">
+              <input type="radio" name="jawaban_jilbab" value="setuju" x-model="q2" required class="accent-emerald-700 w-4 h-4" />
+              <span class="text-xs font-bold">Setuju</span>
+            </label>
+
+            <label class="cursor-pointer flex items-center gap-3 p-3.5 rounded-xl border transition"
+                   :class="q2 === 'tidak_setuju' ? 'bg-emerald-50 border-emerald-600 ring-1 ring-emerald-600/30 text-emerald-950' : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'">
+              <input type="radio" name="jawaban_jilbab" value="tidak_setuju" x-model="q2" required class="accent-emerald-700 w-4 h-4" />
+              <span class="text-xs font-bold">Tidak Setuju</span>
+            </label>
+          </div>
+
+          <div>
+            <label for="alasan_jilbab" class="block text-xs font-bold text-slate-700 mb-1.5">
+              Alasan Jawaban Anda *
+            </label>
+            <textarea id="alasan_jilbab" name="alasan_jilbab" x-model="alasan" rows="3" minlength="10" required
+                      placeholder="Tuliskan alasan dan pandangan Anda secara singkat dan jelas..."
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"></textarea>
+            <p class="text-[11px] text-slate-400 mt-1">
+              Jawaban ini akan tercatat sebagai catatan awal pendampingan, absensi, dan dokumentasi pembinaan.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <span class="text-[11px] text-slate-400">Data tersimpan aman &amp; rahasia untuk pembinaan</span>
+          <button type="submit" :disabled="submitting"
+                  class="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition">
+            <span x-text="submitting ? 'Menyimpan Jawaban...' : 'Simpan & Masuk ke Beranda'"></span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

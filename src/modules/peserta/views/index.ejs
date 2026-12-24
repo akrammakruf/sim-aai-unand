@@ -1,0 +1,185 @@
+<div class="space-y-6">
+  <!-- Header Card -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Data Mahasiswa Peserta Asistensi</h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1">
+        Pengelolaan pendaftar mandiri, verifikasi berkas kepesertaan, dan impor massal pada periode aktif.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+      <% if (can('peserta.verify') && stats.pending > 0) { %>
+        <form action="/peserta/verify-bulk" method="POST"
+              onsubmit="return confirm('Verifikasi seluruh <%= stats.pending %> pendaftar berstatus pending sekaligus?')">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold rounded-xl shadow-2xs transition tabular-nums">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            <span>Verifikasi Semua (<%= stats.pending %>)</span>
+          </button>
+        </form>
+      <% } %>
+
+      <% if (can('peserta.import')) { %>
+        <a href="/peserta/import"
+           class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span>Impor Massal CSV</span>
+        </a>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Kartu Ringkasan Statistik -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-slate-500">Total Pendaftar</p>
+      <p class="text-3xl font-extrabold text-slate-900 mt-2 tabular-nums"><%= stats.total %></p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-emerald-700">Terverifikasi</p>
+      <p class="text-3xl font-extrabold text-emerald-700 mt-2 tabular-nums"><%= stats.terverifikasi %></p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-amber-700">Menunggu Verifikasi</p>
+      <p class="text-3xl font-extrabold text-amber-600 mt-2 tabular-nums"><%= stats.pending %></p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-rose-700">Ditolak</p>
+      <p class="text-3xl font-extrabold text-rose-600 mt-2 tabular-nums"><%= stats.ditolak %></p>
+    </div>
+  </div>
+
+  <!-- Filter Pencarian Multi-Kriteria -->
+  <form method="GET" action="/peserta" class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs grid grid-cols-1 sm:grid-cols-5 gap-3">
+    <input type="text" name="search" value="<%= filters.search %>" placeholder="Cari NIM / Nama / Email..."
+           class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+
+    <select name="status_verifikasi" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600">
+      <option value="">Semua Status</option>
+      <option value="pending" <%= filters.status_verifikasi === 'pending' ? 'selected' : '' %>>Pending</option>
+      <option value="terverifikasi" <%= filters.status_verifikasi === 'terverifikasi' ? 'selected' : '' %>>Terverifikasi</option>
+      <option value="ditolak" <%= filters.status_verifikasi === 'ditolak' ? 'selected' : '' %>>Ditolak</option>
+    </select>
+
+    <select name="jenis_kelamin" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600">
+      <option value="">Semua Gender</option>
+      <option value="L" <%= filters.jenis_kelamin === 'L' ? 'selected' : '' %>>Ikhwan (L)</option>
+      <option value="P" <%= filters.jenis_kelamin === 'P' ? 'selected' : '' %>>Akhwat (P)</option>
+    </select>
+
+    <select name="fakultas_id" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600">
+      <option value="">Semua Fakultas</option>
+      <% fakultas.forEach((f) => { %>
+        <option value="<%= f.id %>" <%= String(filters.fakultas_id) === String(f.id) ? 'selected' : '' %>><%= f.kode_fakultas %> - <%= f.nama_fakultas %></option>
+      <% }) %>
+    </select>
+
+    <div class="flex gap-2">
+      <button type="submit" class="flex-1 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition">
+        Filter
+      </button>
+      <a href="/peserta" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl flex items-center transition">
+        Reset
+      </a>
+    </div>
+  </form>
+
+  <!-- Tabel Peserta -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50/80 text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+          <tr>
+            <th class="px-4 py-3.5 text-left">Mahasiswa Peserta</th>
+            <th class="px-4 py-3.5 text-center">Kategori</th>
+            <th class="px-4 py-3.5 text-left">Fakultas / Prodi</th>
+            <th class="px-4 py-3.5 text-left">Kelompok</th>
+            <th class="px-4 py-3.5 text-center">Status Verifikasi</th>
+            <th class="px-4 py-3.5 text-right">Aksi</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <% if (pesertaList.length === 0) { %>
+            <tr>
+              <td colspan="6" class="px-4 py-10 text-center text-slate-400">Belum ada data peserta pada periode aktif.</td>
+            </tr>
+          <% } %>
+
+          <% pesertaList.forEach((mhs) => { %>
+            <% const pInit = String(mhs.nama_lengkap || 'M').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase(); %>
+            <tr class="hover:bg-slate-50/70 transition">
+              <td class="px-4 py-3.5">
+                <div class="flex items-center gap-3">
+                  <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center shrink-0">
+                    <%= pInit %>
+                  </div>
+                  <div>
+                    <p class="font-bold text-slate-900"><%= mhs.nama_lengkap %></p>
+                    <p class="text-[11px] text-slate-500 font-mono"><%= mhs.nim %> &bull; Angkatan <%= mhs.angkatan %></p>
+                  </div>
+                </div>
+              </td>
+              <td class="px-4 py-3.5 text-center">
+                <% if (mhs.jenis_kelamin === 'L') { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-800 border border-sky-200">Ikhwan (L)</span>
+                <% } else { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-pink-50 text-pink-800 border border-pink-200">Akhwat (P)</span>
+                <% } %>
+              </td>
+              <td class="px-4 py-3.5 text-xs">
+                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono font-bold mr-1"><%= mhs.kode_fakultas %></span>
+                <span class="text-slate-600 font-medium"><%= mhs.nama_prodi %></span>
+              </td>
+              <td class="px-4 py-3.5 text-xs">
+                <% if (mhs.nama_kelompok) { %>
+                  <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold border border-emerald-200/70"><%= mhs.nama_kelompok %></span>
+                <% } else { %>
+                  <span class="text-slate-400 italic">Belum dibagi</span>
+                <% } %>
+              </td>
+              <td class="px-4 py-3.5 text-center">
+                <% if (mhs.status_verifikasi === 'terverifikasi') { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">Terverifikasi</span>
+                <% } else if (mhs.status_verifikasi === 'pending') { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">Pending</span>
+                <% } else { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-800 border border-rose-200">Ditolak</span>
+                <% } %>
+              </td>
+              <td class="px-4 py-3.5 text-right whitespace-nowrap space-x-1">
+                <% if (can('peserta.verify')) { %>
+                  <% if (mhs.status_verifikasi !== 'terverifikasi') { %>
+                    <form action="/peserta/<%= mhs.pendaftaran_id %>/verify" method="POST" class="inline">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                      <input type="hidden" name="status_verifikasi" value="terverifikasi" />
+                      <button type="submit" class="px-3 py-1.5 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl transition">
+                        Verifikasi
+                      </button>
+                    </form>
+                  <% } %>
+                  <% if (mhs.status_verifikasi !== 'ditolak') { %>
+                    <form action="/peserta/<%= mhs.pendaftaran_id %>/verify" method="POST" class="inline">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                      <input type="hidden" name="status_verifikasi" value="ditolak" />
+                      <button type="submit" class="px-3 py-1.5 text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl transition">
+                        Tolak
+                      </button>
+                    </form>
+                  <% } %>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+
+    <%- include('../../../shared-views/partials/pagination') %>
+  </div>
+</div>

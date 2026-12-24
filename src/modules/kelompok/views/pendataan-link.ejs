@@ -1,0 +1,133 @@
+<div class="min-h-screen bg-[#F8FAFC] py-8 px-4 sm:px-8"
+     x-data="{
+       csvText: 'nim,prodi_id,nama_kelompok,nim_asisten,nip_pembina\n',
+       copied: false,
+       handleFile(e) {
+         const file = e.target.files[0];
+         if (!file) return;
+         const reader = new FileReader();
+         reader.onload = (ev) => { this.csvText = ev.target.result; };
+         reader.readAsText(file);
+       },
+       downloadTemplate() {
+         const sampleProdi = '<%= prodiList[0] ? prodiList[0].id : 1 %>';
+         const sampleAsisten = '<%= asistenList[0] ? asistenList[0].nim : "2211521001" %>';
+         const samplePembina = '<%= pembinaList[0] ? pembinaList[0].username : "12345678" %>';
+         const content = `nim,prodi_id,nama_kelompok,nim_asisten,nip_pembina\n2611522001,${sampleProdi},<%= linkRow.kode_fakultas %>-IKH01,${sampleAsisten},${samplePembina}\n`;
+         const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+         const url = URL.createObjectURL(blob);
+         const a = document.createElement('a');
+         a.href = url;
+         a.download = 'template_pengelompokan_<%= linkRow.kode_fakultas %>.csv';
+         a.click();
+       }
+     }">
+  <div class="max-w-4xl mx-auto space-y-6">
+    <!-- Header Portal Fakultas -->
+    <div class="bg-[#06281E] text-white rounded-3xl p-7 sm:p-8 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="px-3 py-1 rounded-full bg-emerald-400/15 border border-emerald-300/25 text-emerald-200 text-xs font-bold uppercase tracking-wider">
+          Portal Pendataan Pra-Asistensi &bull; <%= linkRow.kode_fakultas %>
+        </span>
+        <span class="px-3 py-1 rounded-full bg-amber-400/15 border border-amber-300/25 text-amber-200 text-xs font-bold">
+          Periode <%= linkRow.tahun_ajaran %> (<%= linkRow.semester %>)
+        </span>
+      </div>
+      <h1 class="mt-3 text-xl sm:text-2xl font-extrabold tracking-tight"><%= linkRow.judul_tautan %></h1>
+      <p class="text-xs sm:text-sm text-emerald-100/75 mt-1.5 leading-relaxed">
+        Unggah pemetaan kelompok untuk <strong><%= linkRow.nama_fakultas %></strong>. Sesuai standar pembinaan, setiap kelompok wajib berisi mahasiswa dari <strong>1 Program Studi</strong>, <strong>1 Dosen Agama (Pembina)</strong>, dan terpisah Ikhwan/Akhwat.
+      </p>
+    </div>
+
+    <% if (flash) { %>
+      <div class="p-4 rounded-2xl text-xs sm:text-sm font-semibold border <%= flash.type === 'error' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800' %>">
+        <%= flash.message %>
+      </div>
+    <% } %>
+
+    <!-- Referensi Kode Prodi, Pembina, & Asisten Fakultas -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800 mb-2">1. Daftar Prodi (<%= linkRow.kode_fakultas %>)</h3>
+        <div class="space-y-1.5 text-xs max-h-40 overflow-y-auto">
+          <% prodiList.forEach((p) => { %>
+            <div class="flex items-center justify-between py-1 border-b border-slate-100">
+              <span class="text-slate-700 font-medium"><%= p.nama_prodi %></span>
+              <span class="font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">ID: <%= p.id %></span>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800 mb-2">2. Pembina / Dosen Agama</h3>
+        <div class="space-y-1.5 text-xs max-h-40 overflow-y-auto">
+          <% if (pembinaList.length === 0) { %>
+            <p class="text-slate-400 italic">Belum ada akun pembina terdaftar.</p>
+          <% } %>
+          <% pembinaList.forEach((pb) => { %>
+            <div class="flex items-center justify-between py-1 border-b border-slate-100">
+              <span class="font-mono font-bold text-emerald-800"><%= pb.username %></span>
+              <span class="text-slate-500 truncate max-w-[130px]"><%= pb.email %></span>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800 mb-2">3. Asisten Aktif (<%= linkRow.kode_fakultas %>)</h3>
+        <div class="space-y-1.5 text-xs max-h-40 overflow-y-auto">
+          <% if (asistenList.length === 0) { %>
+            <p class="text-slate-400 italic">Belum ada asisten terdaftar di fakultas ini.</p>
+          <% } %>
+          <% asistenList.forEach((a) => { %>
+            <div class="py-1 border-b border-slate-100">
+              <p class="font-bold text-slate-800"><%= a.nama_lengkap %> (<%= a.jenis_kelamin %>)</p>
+              <p class="font-mono text-[11px] text-slate-500">NIM: <%= a.nim %> &bull; <%= a.nama_prodi %></p>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+    </div>
+
+    <!-- Form Unggah Berkas CSV Pengelompokan -->
+    <div class="bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-7 shadow-2xs space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">Unggah Data Pengelompokan (CSV)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Pilih file <span class="font-mono">.csv</span> dari perangkat Anda atau tempel langsung isi tabel CSV di bawah.</p>
+        </div>
+        <button type="button" @click="downloadTemplate()"
+                class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition shrink-0">
+          Unduh Template CSV
+        </button>
+      </div>
+
+      <form action="/kelompok/pendataan/<%= linkRow.token_akses %>" method="POST" class="space-y-4">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Pilih File CSV (Opsional)</label>
+          <input type="file" accept=".csv,text/csv" @change="handleFile($event)"
+                 class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-800 hover:file:bg-emerald-100" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Pratinjau / Isi CSV Pengelompokan *</label>
+          <textarea name="csv_content" x-model="csvText" rows="8" required
+                    class="w-full p-3.5 rounded-xl border border-slate-300 font-mono text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <a href="/kelompok" class="text-xs font-bold text-slate-500 hover:text-emerald-700">
+            &larr; Ke Halaman Manajemen Kelompok
+          </a>
+          <button type="submit"
+                  class="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition">
+            Proses &amp; Simpan Pengelompokan Fakultas
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

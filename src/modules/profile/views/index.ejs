@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= title || 'Profil Saya' %> | SIM-AAI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- Header sementara agar tidak error include; ganti dengan include topbar dari ../../../shared-views/... jika diperlukan -->
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between">
+      <a href="/dashboard" class="inline-flex items-center gap-2 text-sm font-medium text-slate-700 hover:text-indigo-600 transition">
+        <span>&larr;</span>
+        <span>Kembali ke Dashboard</span>
+      </a>
+      <span class="text-xs font-semibold tracking-wide text-slate-500 uppercase">SIM-AAI UNAND</span>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 py-8">
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold text-slate-900">Profil Saya</h1>
+      <p class="text-sm text-slate-500 mt-1">Perbarui informasi akun dan foto profil Anda.</p>
+    </div>
+
+    <% if (flash) { %>
+      <div class="mb-6 rounded-xl border px-4 py-3 text-sm font-medium <%= flash.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-800' %>">
+        <%= flash.message %>
+      </div>
+    <% } %>
+
+    <section
+      class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6"
+      data-initial-foto="<%= profileUser.foto_url || '' %>"
+      data-initial-name="<%= profileUser.nama || 'U' %>"
+      x-data="profileForm($el)"
+    >
+      <form
+        action="/profile?_csrf=<%= csrfToken %>"
+        method="POST"
+        enctype="multipart/form-data"
+        class="space-y-6"
+        @submit="if (fileError) { $event.preventDefault(); }"
+      >
+        <input type="hidden" name="remove_foto" :value="removeFoto ? '1' : '0'" />
+
+        <!-- Bagian Foto Profil -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-5 pb-6 border-b border-slate-100">
+          <div class="relative w-24 h-24 shrink-0">
+            <template x-if="previewUrl">
+              <img
+                :src="previewUrl"
+                alt="Preview Foto Profil"
+                class="w-24 h-24 rounded-full object-cover border-2 border-slate-200 shadow-sm"
+                @error="previewUrl = ''"
+              />
+            </template>
+            <template x-if="!previewUrl">
+              <div class="w-24 h-24 rounded-full bg-indigo-600 text-white flex items-center justify-center text-2xl font-bold uppercase shadow-sm">
+                <span x-text="initials"></span>
+              </div>
+            </template>
+          </div>
+
+          <div class="space-y-2">
+            <label for="foto" class="block text-sm font-semibold text-slate-800">Foto Profil</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <label
+                for="foto"
+                class="cursor-pointer inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition"
+              >
+                Pilih Foto
+              </label>
+              <input
+                id="foto"
+                name="foto"
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                class="hidden"
+                x-ref="fileInput"
+                @change="onFileChange($event)"
+              />
+
+              <button
+                type="button"
+                x-show="previewUrl"
+                @click="clearPhoto()"
+                class="inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium border border-red-200 text-red-700 bg-red-50 hover:bg-red-100 transition"
+              >
+                Hapus Foto
+              </button>
+            </div>
+            <p class="text-xs text-slate-500">Format JPG, PNG, atau WEBP. Maksimal 5 MB.</p>
+            <p x-show="fileError" x-text="fileError" class="text-xs font-medium text-red-600"></p>
+          </div>
+        </div>
+
+        <!-- Data Akun -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Username</label>
+            <input
+              type="text"
+              value="<%= profileUser.username || '' %>"
+              readonly
+              class="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-500 cursor-not-allowed"
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Peran (Role)</label>
+            <input
+              type="text"
+              value="<%= profileUser.role || '' %>"
+              readonly
+              class="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-500 capitalize cursor-not-allowed"
+            />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="nama" class="block text-sm font-medium text-slate-700 mb-1">Nama Lengkap</label>
+            <input
+              id="nama"
+              type="text"
+              value="<%= profileUser.nama || '' %>"
+              readonly
+              class="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-500 cursor-not-allowed"
+            />
+            <p class="text-xs text-slate-400 mt-1">Ditampilkan dari data akun (perubahan nama mengikuti tabel profil peran Anda).</p>
+          </div>
+
+          <div>
+            <label for="email" class="block text-sm font-medium text-slate-700 mb-1">Email</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              required
+              value="<%= profileUser.email || '' %>"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="no_hp" class="block text-sm font-medium text-slate-700 mb-1">No. HP / WhatsApp</label>
+            <input
+              id="no_hp"
+              name="no_hp"
+              type="text"
+              maxlength="25"
+              value="<%= profileUser.no_hp || '' %>"
+              placeholder="Contoh: 081234567890"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none"
+            />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+          <a
+            href="/dashboard"
+            class="px-4 py-2 rounded-lg text-sm font-medium border border-slate-300 text-slate-700 hover:bg-slate-50 transition"
+          >
+            Batal
+          </a>
+          <button
+            type="submit"
+            :disabled="Boolean(fileError)"
+            class="px-5 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+          >
+            Simpan Perubahan
+          </button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    function profileForm(el) {
+      const initialFoto = el.dataset.initialFoto || '';
+      const initialName = (el.dataset.initialName || 'U').trim();
+      const initials = initialName
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part.charAt(0).toUpperCase())
+        .join('') || 'U';
+
+      return {
+        previewUrl: initialFoto,
+        initials,
+        removeFoto: false,
+        fileError: '',
+        objectUrl: null,
+
+        onFileChange(event) {
+          this.fileError = '';
+          const file = event.target.files?.[0];
+          if (!file) return;
+
+          const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+          if (!allowedTypes.includes(file.type)) {
+            this.fileError = 'Format foto harus JPG, JPEG, PNG, atau WEBP.';
+            event.target.value = '';
+            return;
+          }
+
+          if (file.size > 5 * 1024 * 1024) {
+            this.fileError = 'Ukuran foto maksimal 5 MB.';
+            event.target.value = '';
+            return;
+          }
+
+          if (this.objectUrl) {
+            URL.revokeObjectURL(this.objectUrl);
+          }
+
+          this.objectUrl = URL.createObjectURL(file);
+          this.previewUrl = this.objectUrl;
+          this.removeFoto = false;
+        },
+
+        clearPhoto() {
+          if (this.objectUrl) {
+            URL.revokeObjectURL(this.objectUrl);
+            this.objectUrl = null;
+          }
+          if (this.$refs.fileInput) {
+            this.$refs.fileInput.value = '';
+          }
+          this.previewUrl = '';
+          this.fileError = '';
+          this.removeFoto = true;
+        },
+      };
+    }
+  </script>
+</body>
+</html>

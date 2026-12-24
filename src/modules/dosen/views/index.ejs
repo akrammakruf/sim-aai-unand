@@ -1,0 +1,238 @@
+<div class="space-y-6" x-data="{ showAddDosen: false, showAssignModal: false }">
+  <!-- Header Card -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Dosen PAI &amp; Rekap Nilai Praktik Mentor</h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1">
+        Pemantauan Mentor PJ di bawah koordinasi Dosen PAI serta penilaian praktik tiap pertemuan oleh Mentor.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap gap-2 shrink-0">
+      <% if (activePeriode) { %>
+        <a href="/dosen/export/csv?search=<%= encodeURIComponent(search) %>"
+           class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>CSV Nilai Praktik</span>
+        </a>
+      <% } %>
+      <% if (isAdmin && activePeriode) { %>
+        <button type="button" @click="showAddDosen = !showAddDosen"
+                class="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold rounded-xl transition">
+          + Tambah Dosen PAI
+        </button>
+        <button type="button" @click="showAssignModal = !showAssignModal"
+                class="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+          + Pasangkan Mentor PJ
+        </button>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Form Admin Tambah Dosen & Pasangkan Mentor PJ -->
+  <% if (isAdmin) { %>
+    <div x-show="showAddDosen" x-cloak class="bg-white rounded-2xl border border-slate-300 p-5 shadow-2xs">
+      <h2 class="text-sm font-extrabold text-slate-900 mb-3">Registrasi Akun Dosen Mata Kuliah PAI</h2>
+      <form action="/dosen/create" method="POST" class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <input type="text" name="nip" placeholder="NIP Dosen *" required class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono" />
+        <input type="text" name="nama_lengkap" placeholder="Nama Lengkap & Gelar *" required class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+        <input type="email" name="email" placeholder="Email Dosen *" required class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+        <select name="fakultas_id" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+          <option value="">Pilih Fakultas (Opsional)</option>
+          <% fakultasOptions.forEach((f) => { %>
+            <option value="<%= f.id %>"><%= f.kode_fakultas %> - <%= f.nama_fakultas %></option>
+          <% }) %>
+        </select>
+        <button type="submit" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition">
+          Simpan Dosen
+        </button>
+      </form>
+    </div>
+
+    <div x-show="showAssignModal" x-cloak class="bg-white rounded-2xl border border-emerald-200 p-5 shadow-2xs">
+      <h2 class="text-sm font-extrabold text-slate-900 mb-3">Penugasan Mentor PJ di Bawah Koordinasi Dosen PAI</h2>
+      <form action="/dosen/assign-mentor" method="POST" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <select name="dosen_id" required class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+          <option value="">-- Pilih Dosen PAI --</option>
+          <% dosenList.forEach((d) => { %>
+            <option value="<%= d.id %>"><%= d.nama_lengkap %> (<%= d.nip %>)</option>
+          <% }) %>
+        </select>
+
+        <select name="mentor_id" required class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+          <option value="">-- Pilih Mentor / Asisten PJ --</option>
+          <% mentorOptions.forEach((m) => { %>
+            <option value="<%= m.id %>">
+              <%= m.nama_lengkap %> (<%= m.jenis_kelamin %>) <%= m.assigned_dosen_nama ? `[PJ: ${m.assigned_dosen_nama}]` : '' %>
+            </option>
+          <% }) %>
+        </select>
+
+        <button type="submit" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition">
+          Simpan Pemetaan PJ
+        </button>
+      </form>
+    </div>
+  <% } %>
+
+  <!-- Kartu Daftar Dosen & Mentor PJ -->
+  <% if (dosenList.length > 0) { %>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <% dosenList.forEach((d) => { %>
+        <% const dInit = String(d.nama_lengkap || 'D').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase(); %>
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                <%= dInit %>
+              </div>
+              <div class="min-w-0">
+                <h3 class="font-extrabold text-slate-900 truncate"><%= d.nama_lengkap %></h3>
+                <p class="text-xs font-mono text-slate-500 mt-0.5">NIP: <%= d.nip %> &bull; <span class="font-sans"><%= d.nama_fakultas || 'Lintas Fakultas' %></span></p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80 shrink-0 tabular-nums">
+              <%= d.mentorList.length %> Mentor PJ
+            </span>
+          </div>
+
+          <div class="mt-4 pt-3.5 border-t border-slate-100 space-y-2">
+            <% if (d.mentorList.length === 0) { %>
+              <p class="text-xs text-slate-400 italic">Belum ada Mentor PJ yang dipasangkan pada periode ini.</p>
+            <% } %>
+            <% d.mentorList.forEach((m) => { %>
+              <div class="flex items-center justify-between text-xs bg-slate-50/90 border border-slate-200/60 px-3.5 py-2.5 rounded-xl">
+                <div>
+                  <span class="font-bold text-slate-800"><%= m.mentor_nama %></span>
+                  <span class="text-slate-500 ml-1">(<%= m.mentor_gender %>)</span>
+                </div>
+                <span class="font-bold text-emerald-700 tabular-nums"><%= m.total_kelompok %> Kelompok &bull; <%= m.total_peserta %> Peserta</span>
+              </div>
+            <% }) %>
+          </div>
+        </div>
+      <% }) %>
+    </div>
+  <% } %>
+
+  <!-- Tabel Rekap Nilai Praktik Pertemuan dari Mentor -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+    <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+          Rekapitulasi Nilai Praktik Pertemuan dari Mentor
+        </h2>
+        <p class="text-xs text-slate-500 mt-0.5">
+          Nilai Mentor dihitung otomatis dari rata-rata nilai praktik peserta pada setiap jadwal pertemuan asistensi.
+        </p>
+      </div>
+
+      <form method="GET" action="/dosen" class="flex gap-2">
+        <input type="text" name="search" value="<%= search %>" placeholder="Cari NIM, mahasiswa, mentor..."
+               class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
+        <button type="submit" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition">Cari</button>
+      </form>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50/70 text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+          <tr>
+            <th class="px-4 py-3.5 text-left">Mahasiswa</th>
+            <th class="px-4 py-3.5 text-left">Mentor PJ &amp; Dosen</th>
+            <th class="px-4 py-3.5 text-center">Kehadiran &amp; Yaumi</th>
+            <th class="px-4 py-3.5 text-left">Rincian Nilai Praktik per Pertemuan</th>
+            <th class="px-4 py-3.5 text-center">Rata-rata Mentor</th>
+            <% if (canGradePractice) { %>
+              <th class="px-4 py-3.5 text-right">Input Nilai Praktik</th>
+            <% } %>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <% if (studentList.length === 0) { %>
+            <tr>
+              <td colspan="<%= canGradePractice ? 6 : 5 %>" class="px-4 py-10 text-center text-slate-400">
+                Belum ada data peserta pada cakupan ini.
+              </td>
+            </tr>
+          <% } %>
+
+          <% studentList.forEach((s) => { %>
+            <% const sInit = String(s.nama_lengkap || 'M').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase(); %>
+            <tr class="hover:bg-slate-50/70 transition">
+              <td class="px-4 py-3.5">
+                <div class="flex items-center gap-3">
+                  <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center shrink-0">
+                    <%= sInit %>
+                  </div>
+                  <div>
+                    <p class="font-bold text-slate-900"><%= s.nama_lengkap %></p>
+                    <p class="text-[11px] font-mono text-slate-500"><%= s.nim %> &bull; <%= s.kode_fakultas %></p>
+                  </div>
+                </div>
+              </td>
+              <td class="px-4 py-3.5 text-xs">
+                <p class="font-bold text-slate-800">Mentor: <%= s.mentor_nama || '-' %></p>
+                <p class="text-slate-500">Dosen: <%= s.dosen_nama || 'Belum Dipasangkan' %></p>
+              </td>
+              <td class="px-4 py-3.5 text-center text-xs tabular-nums">
+                <span class="font-bold text-slate-800"><%= s.total_hadir %>/<%= s.total_sesi %> sesi</span>
+                <span class="block text-emerald-700 font-semibold mt-0.5">Yaumi: <%= s.total_yaumi_isi %> pekan</span>
+              </td>
+              <td class="px-4 py-3.5 text-xs">
+                <% const gradedItems = s.pertemuanGrades.filter((g) => g.nilai_praktik !== null); %>
+                <% if (gradedItems.length === 0) { %>
+                  <span class="text-slate-400 italic">Belum ada nilai praktik pertemuan</span>
+                <% } else { %>
+                  <div class="flex flex-wrap gap-1.5 tabular-nums">
+                    <% gradedItems.forEach((g) => { %>
+                      <span class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200/90 text-slate-800 font-mono text-[11px]"
+                            title="<%= g.topik_materi %>">
+                        P<%= g.pertemuan_ke %>: <strong class="text-emerald-800"><%= g.nilai_praktik %></strong>
+                      </span>
+                    <% }) %>
+                  </div>
+                <% } %>
+              </td>
+              <td class="px-4 py-3.5 text-center tabular-nums">
+                <% if (s.rataNilaiMentor !== null) { %>
+                  <span class="px-3 py-1 rounded-xl text-xs font-mono font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-200">
+                    <%= s.rataNilaiMentor %>
+                  </span>
+                <% } else { %>
+                  <span class="text-xs text-slate-400">-</span>
+                <% } %>
+              </td>
+              <% if (canGradePractice) { %>
+                <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                  <% if (s.jadwalOptions.length === 0) { %>
+                    <span class="text-[11px] text-slate-400 italic">Buat jadwal pertemuan dulu</span>
+                  <% } else { %>
+                    <form action="/dosen/nilai/<%= s.pendaftaran_id %>" method="POST" class="inline-flex items-center gap-1.5">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                      <select name="jadwal_id" required class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-medium max-w-[145px]">
+                        <% s.jadwalOptions.forEach((j) => { %>
+                          <option value="<%= j.id %>">P<%= j.pertemuan_ke %> - <%= j.topik_materi %></option>
+                        <% }) %>
+                      </select>
+                      <input type="number" name="nilai_praktik" min="0" max="100" step="0.01" required
+                             placeholder="0-100"
+                             class="w-16 px-2 py-1.5 rounded-xl border border-slate-300 text-xs font-mono text-center font-bold" />
+                      <button type="submit" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition">
+                        Simpan
+                      </button>
+                    </form>
+                  <% } %>
+                </td>
+              <% } %>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

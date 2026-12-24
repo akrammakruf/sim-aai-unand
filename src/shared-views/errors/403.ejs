@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>403 Akses Ditolak | SIM-AAI Universitas Andalas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: #F8FAFC;
+      background-image: radial-gradient(#CBD5E1 0.75px, transparent 0.75px);
+      background-size: 20px 20px;
+    }
+    .font-jbmono { font-family: 'JetBrains Mono', monospace; }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 text-slate-800">
+  <div class="max-w-md w-full bg-white rounded-3xl shadow-[0_8px_30px_rgb(15,23,42,0.05)] border border-slate-200/90 overflow-hidden text-center">
+    <div class="bg-[#06281E] px-6 py-4 flex items-center justify-between text-white">
+      <span class="text-xs font-extrabold tracking-tight">SIM-AAI UNAND</span>
+      <span class="font-jbmono text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/30">
+        HTTP 403
+      </span>
+    </div>
+
+    <div class="p-8">
+      <div class="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200/80 text-rose-600 flex items-center justify-center mx-auto">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </div>
+
+      <h1 class="mt-4 text-xl font-extrabold tracking-tight text-slate-900">Akses Tidak Diizinkan</h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-2 leading-relaxed">
+        Peran akun Anda tidak memiliki hak otorisasi RBAC untuk membuka halaman atau menjalankan aksi ini.
+      </p>
+
+      <div class="mt-6 flex flex-col sm:flex-row gap-2.5 justify-center">
+        <button type="button" onclick="history.back()"
+                class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+          &larr; Kembali
+        </button>
+        <a href="/dashboard"
+           class="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-xs transition">
+          Ke Dasbor Utama
+        </a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

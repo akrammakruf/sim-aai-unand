@@ -1,0 +1,187 @@
+<div class="space-y-6" x-data="{ showSubmitForm: <%= preselectedJadwalId ? 'true' : 'false' %> }">
+  <!-- Header Card -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Laporan Kegiatan &amp; Evaluasi Mentoring</h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1">
+        Pelaporan pelaksanaan pertemuan oleh mentor dan verifikasi kelayakan oleh Pengurus AAI.
+      </p>
+    </div>
+
+    <% if (can('laporan.submit') && unreportedList.length > 0) { %>
+      <button type="button" @click="showSubmitForm = !showSubmitForm"
+              class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition shrink-0">
+        <svg x-show="!showSubmitForm" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        <svg x-show="showSubmitForm" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+        <span x-text="showSubmitForm ? 'Tutup Form Laporan' : 'Kirim Laporan Kegiatan'"></span>
+      </button>
+    <% } %>
+  </div>
+
+  <!-- Kartu Ringkasan -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-slate-500">Total Laporan Masuk</p>
+      <p class="text-3xl font-extrabold text-slate-900 mt-2 tabular-nums"><%= stats.total %></p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-amber-700">Menunggu Validasi</p>
+      <p class="text-3xl font-extrabold text-amber-600 mt-2 tabular-nums"><%= stats.menunggu %></p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-emerald-700">Disetujui</p>
+      <p class="text-3xl font-extrabold text-emerald-700 mt-2 tabular-nums"><%= stats.disetujui %></p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-rose-700">Perlu Revisi</p>
+      <p class="text-3xl font-extrabold text-rose-600 mt-2 tabular-nums"><%= stats.revisi %></p>
+    </div>
+  </div>
+
+  <!-- Form Kirim Laporan Kegiatan -->
+  <% if (can('laporan.submit') && unreportedList.length > 0) { %>
+    <div x-show="showSubmitForm" x-cloak x-transition
+         class="bg-white rounded-2xl border border-emerald-200/90 p-6 shadow-2xs">
+      <div class="border-b border-slate-100 pb-3.5 mb-4">
+        <h2 class="text-sm font-extrabold text-slate-900">Formulir Pelaporan Pelaksanaan Pertemuan</h2>
+        <p class="text-xs text-slate-500 mt-0.5">
+          Batas pelaporan tepat waktu adalah <strong><%= activePeriode ? activePeriode.batas_hari_laporan : 3 %> hari</strong> setelah tanggal pertemuan dilaksanakan.
+        </p>
+      </div>
+
+      <form action="/laporan" method="POST" class="space-y-4">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Pilih Sesi Pertemuan *</label>
+          <select name="jadwal_id" required
+                  class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600">
+            <option value="">-- Pilih Pertemuan --</option>
+            <% unreportedList.forEach((u) => { %>
+              <option value="<%= u.id %>" <%= String(preselectedJadwalId) === String(u.id) ? 'selected' : '' %>>
+                <%= u.nama_kelompok %> - Pertemuan Ke-<%= u.pertemuan_ke %> (<%= u.topik_materi %>)
+              </option>
+            <% }) %>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Ringkasan Materi &amp; Jalannya Diskusi *</label>
+          <textarea name="ringkasan_materi" rows="4" required placeholder="Tuliskan poin-poin materi yang dibahas serta dinamika diskusi peserta..."
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Kendala Lapangan / Catatan Tindak Lanjut</label>
+          <textarea name="kendala" rows="2" placeholder="Opsional: kendala kehadiran, jadwal bentrok, atau kebutuhan pembinaan khusus..."
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" @click="showSubmitForm = false"
+                  class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+            Batal
+          </button>
+          <button type="submit"
+                  class="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+            Kirim Laporan Kegiatan
+          </button>
+        </div>
+      </form>
+    </div>
+  <% } %>
+
+  <!-- Filter -->
+  <form method="GET" action="/laporan" class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <input type="text" name="search" value="<%= filters.search %>" placeholder="Cari kelompok, mentor, atau materi..."
+           class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+
+    <select name="status_validasi" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600">
+      <option value="">Semua Status Validasi</option>
+      <option value="menunggu" <%= filters.status_validasi === 'menunggu' ? 'selected' : '' %>>Menunggu Validasi</option>
+      <option value="disetujui" <%= filters.status_validasi === 'disetujui' ? 'selected' : '' %>>Disetujui</option>
+      <option value="revisi" <%= filters.status_validasi === 'revisi' ? 'selected' : '' %>>Perlu Revisi</option>
+    </select>
+
+    <div class="flex gap-2">
+      <button type="submit" class="flex-1 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition">
+        Filter
+      </button>
+      <a href="/laporan" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl flex items-center transition">
+        Reset
+      </a>
+    </div>
+  </form>
+
+  <!-- Tabel Laporan -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50/80 text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+          <tr>
+            <th class="px-4 py-3.5 text-left">Kelompok &amp; Pertemuan</th>
+            <th class="px-4 py-3.5 text-left">Ringkasan Materi</th>
+            <th class="px-4 py-3.5 text-center">Kehadiran</th>
+            <th class="px-4 py-3.5 text-center">Ketepatan Waktu</th>
+            <th class="px-4 py-3.5 text-center">Status Validasi</th>
+            <th class="px-4 py-3.5 text-right">Aksi</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <% if (laporanList.length === 0) { %>
+            <tr>
+              <td colspan="6" class="px-4 py-10 text-center text-slate-400">
+                Belum ada laporan kegiatan yang dikirim pada periode aktif.
+              </td>
+            </tr>
+          <% } %>
+
+          <% laporanList.forEach((l) => { %>
+            <tr class="hover:bg-slate-50/70 transition">
+              <td class="px-4 py-3.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-extrabold text-slate-900"><%= l.nama_kelompok %></span>
+                  <span class="px-2 py-0.5 rounded-md font-mono text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/70">P<%= l.pertemuan_ke %></span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">Mentor: <%= l.mentor_nama %></p>
+              </td>
+              <td class="px-4 py-3.5 max-w-xs">
+                <p class="font-bold text-slate-800 truncate"><%= l.topik_materi %></p>
+                <p class="text-xs text-slate-500 line-clamp-2 mt-0.5"><%= l.ringkasan_materi %></p>
+              </td>
+              <td class="px-4 py-3.5 text-center text-xs font-bold text-slate-700 tabular-nums">
+                <%= l.total_hadir %> / <%= l.total_anggota %> Hadir
+              </td>
+              <td class="px-4 py-3.5 text-center text-xs">
+                <% if (l.is_terlambat === 1) { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">Terlambat</span>
+                <% } else { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">Tepat Waktu</span>
+                <% } %>
+              </td>
+              <td class="px-4 py-3.5 text-center">
+                <% if (l.status_validasi === 'disetujui') { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">Disetujui</span>
+                <% } else if (l.status_validasi === 'revisi') { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-800 border border-rose-200">Perlu Revisi</span>
+                <% } else { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">Menunggu</span>
+                <% } %>
+              </td>
+              <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                <a href="/laporan/<%= l.id %>"
+                   class="inline-block px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition">
+                  <%= isValidator ? 'Periksa & Validasi' : 'Detail Laporan' %>
+                </a>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

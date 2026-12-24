@@ -1,0 +1,335 @@
+<script id="absensi-init-data" type="application/json"><%- JSON.stringify({
+  jadwalId: pertemuan.id,
+  csrfToken,
+  canInputAbsensi,
+  stats,
+  rows: daftarAbsensi
+}) %></script>
+
+<div class="space-y-6" x-data="absensiSheet()">
+  <!-- Header Card -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+          Pertemuan Ke-<%= pertemuan.pertemuan_ke %> &bull; <%= pertemuan.nama_kelompok %>
+        </h1>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border <%= pertemuan.status_pertemuan === 'terlaksana' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : pertemuan.status_pertemuan === 'terjadwal' ? 'bg-sky-50 text-sky-800 border-sky-200' : 'bg-rose-50 text-rose-800 border-rose-200' %>">
+          <%= pertemuan.status_pertemuan.toUpperCase() %>
+        </span>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-600 mt-1 font-medium"><%= pertemuan.topik_materi %></p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <% if (pertemuan.laporan_id) { %>
+        <a href="/laporan/<%= pertemuan.laporan_id %>"
+           class="px-4 py-2 bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+          Lihat Laporan Kegiatan
+        </a>
+      <% } else if (can('laporan.submit')) { %>
+        <a href="/laporan?jadwal_id=<%= pertemuan.id %>"
+           class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>Buat Laporan Kegiatan</span>
+        </a>
+      <% } %>
+
+      <a href="/pertemuan"
+         class="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+        <span>Daftar Pertemuan</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Info Pertemuan & Pengubah Status -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs grid grid-cols-1 sm:grid-cols-4 gap-4 text-sm">
+    <div>
+      <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Tanggal &amp; Jam</p>
+      <p class="font-extrabold text-slate-900 mt-1">
+        <%= new Date(pertemuan.tanggal).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }) %>
+      </p>
+      <p class="text-xs font-mono text-slate-600 mt-0.5"><%= String(pertemuan.waktu_mulai).slice(0,5) %> - <%= String(pertemuan.waktu_selesai).slice(0,5) %> WIB</p>
+    </div>
+
+    <div>
+      <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Metode &amp; Lokasi</p>
+      <p class="font-bold text-slate-800 mt-1">
+        <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-mono text-[10px] font-bold uppercase mr-1"><%= pertemuan.metode %></span>
+        <%= pertemuan.lokasi %>
+      </p>
+    </div>
+
+    <div>
+      <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Mentor Pendamping</p>
+      <p class="font-bold text-slate-800 mt-1"><%= pertemuan.mentor_nama %></p>
+      <p class="text-xs font-mono text-slate-500">NIM: <%= pertemuan.mentor_nim %></p>
+    </div>
+
+    <% if (canManagePertemuan) { %>
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Ubah Status Sesi</p>
+        <form action="/pertemuan/<%= pertemuan.id %>/status" method="POST" class="flex gap-1.5">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <select name="status_pertemuan" class="flex-1 px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold">
+            <option value="terjadwal" <%= pertemuan.status_pertemuan === 'terjadwal' ? 'selected' : '' %>>Terjadwal</option>
+            <option value="terlaksana" <%= pertemuan.status_pertemuan === 'terlaksana' ? 'selected' : '' %>>Terlaksana</option>
+            <option value="dibatalkan" <%= pertemuan.status_pertemuan === 'dibatalkan' ? 'selected' : '' %>>Dibatalkan</option>
+          </select>
+          <button type="submit" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition">
+            Simpan
+          </button>
+        </form>
+      </div>
+    <% } %>
+  </div>
+
+  <!-- Statistik Kehadiran Real-Time (Alpine.js) -->
+  <div class="grid grid-cols-2 sm:grid-cols-5 gap-3.5 tabular-nums">
+    <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-[11px] font-bold text-slate-500">Total Anggota</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1" x-text="stats.total"></p>
+    </div>
+    <div class="bg-white p-4 rounded-2xl border border-emerald-200/90 shadow-2xs">
+      <p class="text-[11px] font-bold text-emerald-700">Hadir</p>
+      <p class="text-2xl font-extrabold text-emerald-700 mt-1" x-text="stats.hadir"></p>
+    </div>
+    <div class="bg-white p-4 rounded-2xl border border-sky-200/90 shadow-2xs">
+      <p class="text-[11px] font-bold text-sky-700">Izin</p>
+      <p class="text-2xl font-extrabold text-sky-700 mt-1" x-text="stats.izin"></p>
+    </div>
+    <div class="bg-white p-4 rounded-2xl border border-amber-200/90 shadow-2xs">
+      <p class="text-[11px] font-bold text-amber-700">Sakit</p>
+      <p class="text-2xl font-extrabold text-amber-600 mt-1" x-text="stats.sakit"></p>
+    </div>
+    <div class="bg-white p-4 rounded-2xl border border-rose-200/90 shadow-2xs">
+      <p class="text-[11px] font-bold text-rose-700">Alpa</p>
+      <p class="text-2xl font-extrabold text-rose-600 mt-1" x-text="stats.alpa"></p>
+    </div>
+  </div>
+
+  <!-- Lembar Absensi Interaktif AJAX -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+    <div class="px-5 py-3.5 bg-slate-50/80 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+          Daftar Kehadiran Peserta (Simpan Otomatis Tanpa Reload)
+        </h2>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span x-show="globalFeedback" x-transition class="text-xs font-bold text-emerald-700" x-text="globalFeedback"></span>
+        <template x-if="canInputAbsensi && rows.length > 0">
+          <button type="button" @click="markAllHadir()" :disabled="bulkLoading"
+                  class="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+            <span x-text="bulkLoading ? 'Menyimpan...' : 'Tandai Semua Hadir'"></span>
+          </button>
+        </template>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50/60 text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+          <tr>
+            <th class="px-4 py-3 text-left">No</th>
+            <th class="px-4 py-3 text-left">Mahasiswa</th>
+            <th class="px-4 py-3 text-center">Status Kehadiran</th>
+            <th class="px-4 py-3 text-left">Catatan Keterangan</th>
+            <th class="px-4 py-3 text-right">Status Simpan</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <template x-if="rows.length === 0">
+            <tr>
+              <td colspan="5" class="px-4 py-10 text-center text-slate-400">
+                Belum ada anggota aktif pada kelompok ini.
+              </td>
+            </tr>
+          </template>
+
+          <template x-for="(row, idx) in rows" :key="row.pendaftaran_id">
+            <tr class="hover:bg-slate-50/70 transition">
+              <td class="px-4 py-3 text-xs font-mono text-slate-500 tabular-nums" x-text="idx + 1"></td>
+              <td class="px-4 py-3">
+                <p class="font-bold text-slate-900" x-text="row.nama_lengkap"></p>
+                <p class="text-[11px] font-mono text-slate-500" x-text="`${row.nim} \u2022 ${row.kode_fakultas} - ${row.nama_prodi}`"></p>
+              </td>
+              <td class="px-4 py-3">
+                <template x-if="canInputAbsensi">
+                  <div class="flex items-center justify-center gap-1.5">
+                    <button type="button" @click="setStatus(row, 'hadir')"
+                            :class="row.status_kehadiran === 'hadir' ? 'bg-emerald-700 text-white border-emerald-700 shadow-2xs' : 'bg-white text-slate-600 border-slate-300 hover:bg-emerald-50'"
+                            class="px-2.5 py-1 rounded-lg text-xs font-bold border transition">
+                      Hadir
+                    </button>
+                    <button type="button" @click="setStatus(row, 'izin')"
+                            :class="row.status_kehadiran === 'izin' ? 'bg-sky-700 text-white border-sky-700 shadow-2xs' : 'bg-white text-slate-600 border-slate-300 hover:bg-sky-50'"
+                            class="px-2.5 py-1 rounded-lg text-xs font-bold border transition">
+                      Izin
+                    </button>
+                    <button type="button" @click="setStatus(row, 'sakit')"
+                            :class="row.status_kehadiran === 'sakit' ? 'bg-amber-600 text-white border-amber-600 shadow-2xs' : 'bg-white text-slate-600 border-slate-300 hover:bg-amber-50'"
+                            class="px-2.5 py-1 rounded-lg text-xs font-bold border transition">
+                      Sakit
+                    </button>
+                    <button type="button" @click="setStatus(row, 'alpa')"
+                            :class="row.status_kehadiran === 'alpa' ? 'bg-rose-700 text-white border-rose-700 shadow-2xs' : 'bg-white text-slate-600 border-slate-300 hover:bg-rose-50'"
+                            class="px-2.5 py-1 rounded-lg text-xs font-bold border transition">
+                      Alpa
+                    </button>
+                  </div>
+                </template>
+
+                <template x-if="!canInputAbsensi">
+                  <div class="text-center">
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border"
+                          :class="{
+                            'bg-emerald-50 text-emerald-800 border-emerald-200': row.status_kehadiran === 'hadir',
+                            'bg-sky-50 text-sky-800 border-sky-200': row.status_kehadiran === 'izin',
+                            'bg-amber-50 text-amber-800 border-amber-200': row.status_kehadiran === 'sakit',
+                            'bg-rose-50 text-rose-800 border-rose-200': row.status_kehadiran === 'alpa',
+                            'bg-slate-100 text-slate-500 border-slate-200': row.status_kehadiran === 'belum'
+                          }"
+                          x-text="row.status_kehadiran === 'belum' ? 'Belum Dicatat' : row.status_kehadiran">
+                    </span>
+                  </div>
+                </template>
+              </td>
+              <td class="px-4 py-3">
+                <template x-if="canInputAbsensi">
+                  <input type="text" x-model="row.catatan"
+                         @change="saveNote(row)"
+                         placeholder="Opsional (misal: izin sakit / praktikum)"
+                         class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+                </template>
+                <template x-if="!canInputAbsensi">
+                  <span class="text-xs text-slate-600" x-text="row.catatan || '-'"></span>
+                </template>
+              </td>
+              <td class="px-4 py-3 text-right text-xs whitespace-nowrap">
+                <span x-show="row.saving" class="text-amber-600 font-bold">Menyimpan...</span>
+                <span x-show="!row.saving && row.savedFlash" class="text-emerald-700 font-bold">Tersimpan &#10003;</span>
+                <span x-show="!row.saving && !row.savedFlash && row.status_kehadiran !== 'belum'" class="text-slate-400">Tercatat</span>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('alpine:init', () => {
+    Alpine.data('absensiSheet', () => {
+      let init = { jadwalId: 0, csrfToken: '', canInputAbsensi: false, stats: {}, rows: [] };
+      try {
+        const el = document.getElementById('absensi-init-data');
+        if (el) init = JSON.parse(el.textContent);
+      } catch (e) {}
+
+      const reactiveRows = (init.rows || []).map((r) => ({
+        ...r,
+        saving: false,
+        savedFlash: false
+      }));
+
+      return {
+        jadwalId: init.jadwalId,
+        csrfToken: init.csrfToken,
+        canInputAbsensi: init.canInputAbsensi,
+        stats: init.stats,
+        rows: reactiveRows,
+        bulkLoading: false,
+        globalFeedback: '',
+
+        async setStatus(row, newStatus) {
+          const prevStatus = row.status_kehadiran;
+          row.status_kehadiran = newStatus;
+          row.saving = true;
+          row.savedFlash = false;
+
+          try {
+            const resp = await fetch(`/pertemuan/${this.jadwalId}/absensi/ajax`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-Token': this.csrfToken
+              },
+              body: JSON.stringify({
+                pendaftaran_id: row.pendaftaran_id,
+                status_kehadiran: newStatus,
+                catatan: row.catatan
+              })
+            });
+
+            const data = await resp.json();
+            if (!resp.ok || !data.success) {
+              row.status_kehadiran = prevStatus;
+              alert(data.message || 'Gagal menyimpan absensi.');
+              return;
+            }
+
+            this.stats = data.stats;
+            row.savedFlash = true;
+            setTimeout(() => { row.savedFlash = false; }, 2000);
+          } catch (err) {
+            row.status_kehadiran = prevStatus;
+            alert('Terjadi gangguan jaringan saat menyimpan absensi.');
+          } finally {
+            row.saving = false;
+          }
+        },
+
+        async saveNote(row) {
+          if (row.status_kehadiran === 'belum') {
+            row.status_kehadiran = 'hadir';
+          }
+          await this.setStatus(row, row.status_kehadiran);
+        },
+
+        async markAllHadir() {
+          this.bulkLoading = true;
+          this.globalFeedback = '';
+          try {
+            const resp = await fetch(`/pertemuan/${this.jadwalId}/absensi/ajax`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-Token': this.csrfToken
+              },
+              body: JSON.stringify({ mark_all_hadir: true })
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.success) {
+              alert(data.message || 'Gagal menandai seluruh peserta hadir.');
+              return;
+            }
+            this.rows.forEach((r) => {
+              r.status_kehadiran = 'hadir';
+              r.savedFlash = true;
+            });
+            this.stats = data.stats;
+            this.globalFeedback = 'Seluruh peserta ditandai Hadir!';
+            setTimeout(() => {
+              this.globalFeedback = '';
+              this.rows.forEach((r) => { r.savedFlash = false; });
+            }, 2500);
+          } catch (e) {
+            alert('Gagal terhubung ke server.');
+          } finally {
+            this.bulkLoading = false;
+          }
+        }
+      };
+    });
+  });
+</script>

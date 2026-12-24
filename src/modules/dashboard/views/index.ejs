@@ -1,0 +1,732 @@
+<%
+  const safeStats = (typeof stats !== 'undefined' && stats) ? stats : {};
+  const weeklyTrend = Array.isArray(safeStats.weeklyTrend) ? safeStats.weeklyTrend : [];
+  const fakultasStats = Array.isArray(safeStats.fakultasStats) ? safeStats.fakultasStats : [];
+  const eventList = Array.isArray(events) ? events : [];
+  const reminderList = Array.isArray(reminderEvents) ? reminderEvents : [];
+  const sponsorList = Array.isArray(sponsors) ? sponsors : [];
+
+  const userDisplay = (typeof currentUser !== 'undefined' && currentUser && currentUser.display_name)
+    ? String(currentUser.display_name).trim()
+    : 'Civitas UNAND';
+  const roleLabel = roleMode === 'pengurus'
+    ? 'Admin Universitas (M3)'
+    : roleMode === 'admin_fakultas'
+      ? 'Admin Fakultas'
+      : roleMode === 'pembina'
+        ? 'Pembina / Dosen PAI'
+        : roleMode === 'mentor'
+          ? 'Asisten Halaqah'
+          : 'Mahasiswa Peserta';
+
+  let masehiDateText = '';
+  let hijriDateText = '';
+  try {
+    const now = new Date();
+    masehiDateText = new Intl.DateTimeFormat('id-ID', {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+    }).format(now);
+    hijriDateText = new Intl.DateTimeFormat('id-ID-u-ca-islamic', {
+      day: 'numeric', month: 'long', year: 'numeric'
+    }).format(now);
+  } catch (e) {}
+%>
+
+<div class="space-y-6" x-data="{
+  showEventForm: false,
+  showSponsorForm: false,
+  previewImage: null,
+  previewFileName: '',
+  previewModalUrl: null,
+  previewModalTitle: '',
+  handleEventFile(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) {
+      this.previewImage = null;
+      this.previewFileName = '';
+      return;
+    }
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!allowed.includes(file.type)) {
+      alert('Format gambar tidak didukung. Gunakan JPG, PNG, WEBP, atau GIF.');
+      event.target.value = '';
+      this.previewImage = null;
+      this.previewFileName = '';
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      alert('Ukuran gambar melebihi batas maksimal 10 MB.');
+      event.target.value = '';
+      this.previewImage = null;
+      this.previewFileName = '';
+      return;
+    }
+    this.previewFileName = file.name + ' (' + (file.size / (1024 * 1024)).toFixed(2) + ' MB)';
+    const reader = new FileReader();
+    reader.onload = (e) => { this.previewImage = e.target.result; };
+    reader.readAsDataURL(file);
+  },
+  clearEventFile() {
+    this.previewImage = null;
+    this.previewFileName = '';
+    if (this.$refs.eventImageInput) this.$refs.eventImageInput.value = '';
+  }
+}" @keydown.escape.window="previewModalUrl = null">
+
+  <!-- 1. HERO HEADER BERANDA (UNAND ISLAMI) -->
+  <section class="relative overflow-hidden rounded-2xl bg-[#06281E] text-white p-5 sm:p-7 border border-emerald-900 border-b-2 border-b-amber-500 shadow-sm">
+    <!-- Ornamen Geometris Islami Ringan (Dekorasi Sudut Kanan) -->
+    <svg class="hidden md:block absolute right-0 top-0 h-full w-64 text-amber-300 opacity-10 pointer-events-none" viewBox="0 0 240 200" fill="none" aria-hidden="true">
+      <g stroke="currentColor" stroke-width="1.2">
+        <rect x="110" y="30" width="90" height="90" />
+        <rect x="110" y="30" width="90" height="90" transform="rotate(45 155 75)" />
+        <circle cx="155" cy="75" r="24" />
+        <circle cx="155" cy="75" r="64" stroke-dasharray="4 4" />
+      </g>
+    </svg>
+
+    <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+      <div class="space-y-2 max-w-2xl">
+        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+          <span class="font-bold uppercase tracking-wider text-amber-300"><%= roleLabel %></span>
+          <% if (activePeriode) { %>
+            <span class="text-emerald-300" aria-hidden="true">&bull;</span>
+            <span class="font-semibold text-emerald-100 tabular-nums"><%= activePeriode.tahun_ajaran %> (<%= activePeriode.semester %>)</span>
+          <% } %>
+          <% if (masehiDateText) { %>
+            <span class="text-emerald-300 hidden sm:inline" aria-hidden="true">&bull;</span>
+            <span class="text-slate-200 hidden sm:inline"><%= masehiDateText %><% if (hijriDateText) { %> / <%= hijriDateText %><% } %></span>
+          <% } %>
+        </div>
+
+        <h1 class="text-xl sm:text-2xl lg:text-[26px] font-extrabold tracking-tight text-white leading-snug">
+          Assalamu'alaikum, <%= userDisplay %>
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+          Beranda &amp; Monitoring Asistensi PAI Universitas Andalas: agenda pembinaan dan mutaba'ah Amalan Yaumi.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <% if (canManageEvent) { %>
+          <button type="button" @click="showEventForm = !showEventForm; showSponsorForm = false"
+                  class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+            <span>+ Tambah Event</span>
+          </button>
+        <% } %>
+        <% if (canManageSponsor) { %>
+          <button type="button" @click="showSponsorForm = !showSponsorForm; showEventForm = false"
+                  class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/25 text-xs font-bold rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+            <span>+ Kelola Sponsor</span>
+          </button>
+        <% } %>
+        <a href="/yaumi"
+           class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white border border-emerald-500/60 text-xs font-bold rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+          <span>Buka Amalan Yaumi</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. REMINDER BANNER EVENT TERDEKAT (OTOMATIS H-7) -->
+  <% if (reminderList.length > 0) { %>
+    <% const nextEv = reminderList[0]; %>
+    <div class="bg-amber-50 text-slate-900 rounded-xl p-4 sm:p-5 border border-amber-300 border-l-4 border-l-amber-600 shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex items-start gap-3.5">
+          <% if (nextEv.gambar_url) { %>
+            <button type="button"
+                    data-img="<%= nextEv.gambar_url %>"
+                    data-title="<%= nextEv.judul %>"
+                    aria-label="Perbesar poster <%= nextEv.judul %>"
+                    @click="previewModalUrl = $el.dataset.img; previewModalTitle = $el.dataset.title"
+                    class="w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden border border-amber-300 shrink-0 cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800">
+              <img src="<%= nextEv.gambar_url %>" alt="<%= nextEv.judul %>" class="w-full h-full object-cover" />
+            </button>
+          <% } else { %>
+            <div class="w-10 h-10 rounded-lg bg-[#06281E] text-amber-300 flex items-center justify-center shrink-0 mt-0.5" aria-hidden="true">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+              </svg>
+            </div>
+          <% } %>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-[#06281E] text-amber-300 text-[11px] font-extrabold uppercase tracking-wider">
+                Reminder Event Terdekat
+              </span>
+              <span class="text-xs text-amber-950 font-semibold">
+                <%= new Date(nextEv.tanggal_mulai).toLocaleString('id-ID', { dateStyle: 'full', timeStyle: 'short' }) %> WIB
+              </span>
+            </div>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900 mt-1.5"><%= nextEv.judul %></h2>
+            <p class="text-xs text-slate-700 mt-0.5">
+              Lokasi: <strong><%= nextEv.lokasi || 'Masjid Nurul Ilmi / Kampus Unand' %></strong>
+              <% if (nextEv.kode_fakultas) { %> &bull; Lingkup: <%= nextEv.kode_fakultas %><% } else { %> &bull; Tingkat Universitas<% } %>
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <% if (nextEv.tautan_pendaftaran) { %>
+            <a href="<%= nextEv.tautan_pendaftaran %>" target="_blank" rel="noopener"
+               class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-lg bg-[#06281E] hover:bg-emerald-900 text-white text-xs font-extrabold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800">
+              Buka Tautan Kegiatan
+            </a>
+          <% } %>
+          <a href="#section-event-aai"
+             class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-lg bg-white hover:bg-amber-100 text-slate-900 text-xs font-bold border border-amber-400 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800">
+            Lihat Semua Agenda (<%= eventList.length %>)
+          </a>
+        </div>
+      </div>
+    </div>
+  <% } %>
+
+  <!-- MODAL / PANEL FORM TAMBAH EVENT -->
+  <% if (canManageEvent) { %>
+    <div x-show="showEventForm" x-cloak x-transition class="bg-white rounded-2xl border border-amber-300 p-5 sm:p-6 shadow-sm">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900">Publikasikan Event / Agenda AAI Baru</h2>
+          <p class="text-xs text-slate-600 mt-0.5">Event akan tampil di beranda lengkap dengan poster dan dapat dikirimkan reminder via Notifikasi &amp; WhatsApp.</p>
+        </div>
+        <button type="button" @click="showEventForm = false"
+                class="min-h-[40px] px-3 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">
+          Tutup
+        </button>
+      </div>
+
+      <form action="/dashboard/events?_csrf=<%= csrfToken %>" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">Judul Event / Kegiatan *</label>
+          <input type="text" name="judul" required placeholder="Contoh: Kajian Akbar Pembukaan Asistensi PAI Unand"
+                 class="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-500 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">Kategori Kegiatan</label>
+          <select name="kategori" class="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-500 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700">
+            <option value="kajian_akbar">Kajian Akbar / Tabligh</option>
+            <option value="pelatihan_mentor">Pelatihan Asisten / Upgrading</option>
+            <option value="rapat_koordinasi">Rapat Koordinasi</option>
+            <option value="lomba_islami">Festival / Lomba Islami</option>
+            <option value="lainnya">Agenda Lainnya</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">Waktu Mulai *</label>
+          <input type="datetime-local" name="tanggal_mulai" required
+                 class="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-500 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">Lokasi / Tempat</label>
+          <input type="text" name="lokasi" placeholder="Masjid Nurul Ilmi Unand / Auditorium"
+                 class="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-500 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">Target Peserta Reminder</label>
+          <select name="target_role" class="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-500 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700">
+            <option value="semua">Semua Sivitas AAI</option>
+            <option value="peserta">Mahasiswa Peserta</option>
+            <option value="mentor">Asisten Halaqah</option>
+            <option value="pembina">Pembina &amp; Dosen PAI</option>
+          </select>
+        </div>
+
+        <% if (scope.isUnivAdmin) { %>
+          <div>
+            <label class="block text-xs font-bold text-slate-800 mb-1.5">Lingkup Event</label>
+            <select name="fakultas_id" class="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-500 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700">
+              <option value="">Tingkat Universitas (Semua Fakultas)</option>
+              <% fakultasList.forEach((f) => { %>
+                <option value="<%= f.id %>">Fakultas <%= f.kode_fakultas %> - <%= f.nama_fakultas %></option>
+              <% }) %>
+            </select>
+          </div>
+        <% } %>
+
+        <div class="<%= scope.isUnivAdmin ? 'sm:col-span-2' : 'sm:col-span-3' %>">
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">Tautan Pendaftaran / Zoom / Materi (Opsional)</label>
+          <input type="url" name="tautan_pendaftaran" placeholder="https://..."
+                 class="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-500 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700" />
+        </div>
+
+        <div class="sm:col-span-3">
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">
+            Poster / Gambar Event <span class="font-normal text-slate-600">(Opsional &bull; JPG, PNG, WEBP, GIF &bull; Maks. 10 MB)</span>
+          </label>
+          <div class="flex flex-col sm:flex-row sm:items-center gap-3 p-3.5 rounded-lg border border-dashed border-slate-400 bg-slate-50">
+            <input type="file" name="gambar_event" x-ref="eventImageInput"
+                   accept="image/jpeg,image/png,image/webp,image/gif"
+                   @change="handleEventFile($event)"
+                   class="block w-full text-xs text-slate-700 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-700 file:text-white hover:file:bg-emerald-800 cursor-pointer" />
+            <template x-if="previewFileName">
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-semibold text-emerald-800" x-text="previewFileName"></span>
+                <button type="button" @click="clearEventFile()" class="min-h-[36px] px-2.5 py-1 rounded bg-rose-100 text-rose-800 text-xs font-bold hover:bg-rose-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-700">
+                  Hapus
+                </button>
+              </div>
+            </template>
+          </div>
+          <template x-if="previewImage">
+            <div class="mt-2.5 inline-block relative">
+              <img :src="previewImage" alt="Preview Poster Event" class="max-h-44 rounded-lg border border-slate-200 object-contain bg-white" />
+            </div>
+          </template>
+        </div>
+
+        <div class="sm:col-span-3">
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">Deskripsi Singkat Kegiatan</label>
+          <textarea name="deskripsi" rows="2" placeholder="Informasi pembicara, ketentuan pakaian, atau catatan penting..."
+                    class="w-full px-3.5 py-2.5 rounded-lg border border-slate-500 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700"></textarea>
+        </div>
+
+        <div class="sm:col-span-3 flex justify-end pt-3 border-t border-slate-200">
+          <button type="submit" class="min-h-[44px] px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-800">
+            Publikasikan Event
+          </button>
+        </div>
+      </form>
+    </div>
+  <% } %>
+
+  <!-- MODAL / PANEL FORM TAMBAH SPONSOR -->
+  <% if (canManageSponsor) { %>
+    <div x-show="showSponsorForm" x-cloak x-transition class="bg-white rounded-2xl border border-slate-300 p-5 sm:p-6 shadow-sm">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900">Tambah Mitra &amp; Sponsorship Resmi AAI</h2>
+          <p class="text-xs text-slate-600 mt-0.5">Logo dan profil sponsor akan ditampilkan pada bagian Mitra Resmi di Beranda.</p>
+        </div>
+        <button type="button" @click="showSponsorForm = false"
+                class="min-h-[40px] px-3 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">
+          Tutup
+        </button>
+      </div>
+
+      <form action="/dashboard/sponsors" method="POST" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+        <div>
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">Nama Mitra / Sponsor *</label>
+          <input type="text" name="nama_sponsor" required placeholder="Contoh: Bank Nagari Syariah / UPZ Unand"
+                 class="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-500 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">Kategori Kemitraan</label>
+          <select name="tingkat" class="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-500 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700">
+            <option value="utama">Sponsor Utama</option>
+            <option value="pendukung">Mitra Pendukung</option>
+            <option value="media_partner">Media Partner</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">Urutan Tampil</label>
+          <input type="number" name="urutan" value="1" min="1"
+                 class="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-500 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">URL Logo (Opsional)</label>
+          <input type="url" name="logo_url" placeholder="https://.../logo.png"
+                 class="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-500 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">URL Website / Instagram (Opsional)</label>
+          <input type="url" name="website_url" placeholder="https://..."
+                 class="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-500 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-800 mb-1.5">Keterangan Singkat</label>
+          <input type="text" name="deskripsi_singkat" placeholder="Mitra Beasiswa & Kegiatan Dakwah"
+                 class="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-500 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:border-emerald-700" />
+        </div>
+
+        <div class="sm:col-span-3 flex justify-end pt-3 border-t border-slate-200">
+          <button type="submit" class="min-h-[44px] px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-800">
+            Simpan Mitra Sponsor
+          </button>
+        </div>
+      </form>
+    </div>
+  <% } %>
+
+  <!-- 3. STATISTIK & GRAFIK MONITORING SESUAI ROLE -->
+  <% if (!activePeriode) { %>
+    <div class="bg-amber-50 border border-amber-300 rounded-xl p-5 text-sm text-amber-950 shadow-sm">
+      Belum ada periode akademik yang aktif. Silakan aktifkan periode pada menu <strong>Periode &amp; Akademik</strong>.
+    </div>
+  <% } else if (roleMode === 'pengurus' || roleMode === 'admin_fakultas' || roleMode === 'pembina') { %>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-[#06281E] text-white p-5 rounded-xl border border-emerald-900 border-b-2 border-b-amber-400 shadow-sm">
+        <p class="text-xs font-bold text-emerald-100">Kehadiran Pertemuan</p>
+        <p class="text-3xl font-extrabold text-amber-300 mt-2 tabular-nums"><%= Number(safeStats.tingkatKehadiran || 0) %>%</p>
+        <p class="text-xs text-slate-200 mt-1 tabular-nums"><%= Number(safeStats.hadirCount || 0) %> hadir dari <%= Number(safeStats.slotCount || 0) %> presensi</p>
+      </div>
+      <div class="bg-white p-5 rounded-xl border border-emerald-950/10 shadow-sm">
+        <p class="text-xs font-bold text-slate-600">Laporan Yaumi Masuk</p>
+        <p class="text-3xl font-extrabold text-slate-900 mt-2 tabular-nums"><%= Number(safeStats.totalLaporanMasuk || 0).toLocaleString('id-ID') %></p>
+        <p class="text-xs text-slate-600 mt-1">Entri mutaba'ah pekanan peserta</p>
+      </div>
+      <div class="bg-white p-5 rounded-xl border border-emerald-950/10 shadow-sm">
+        <p class="text-xs font-bold text-slate-600">Asisten Aktif</p>
+        <p class="text-3xl font-extrabold text-emerald-800 mt-2 tabular-nums"><%= Number(safeStats.jumlahMentor || 0) %></p>
+        <p class="text-xs text-slate-600 mt-1">
+          <%= roleMode === 'admin_fakultas' ? 'Asisten di lingkup fakultas Anda' : roleMode === 'pembina' ? 'Asisten di bawah binaan Anda' : 'Asisten aktif seluruh fakultas' %>
+        </p>
+      </div>
+      <div class="bg-white p-5 rounded-xl border border-emerald-950/10 shadow-sm">
+        <p class="text-xs font-bold text-slate-600">Rata-rata Tilawah</p>
+        <p class="text-3xl font-extrabold text-amber-700 mt-2 tabular-nums">
+          <%= Number(safeStats.rataTilawah || 0) %> <span class="text-xs font-semibold text-slate-600">hal/pekan</span>
+        </p>
+        <p class="text-xs text-slate-600 mt-1">Capaian tilawah Al-Qur'an peserta</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="min-w-0 bg-white p-5 sm:p-6 rounded-2xl border border-emerald-950/10 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">Laporan Yaumi Masuk per Pekan (Pekan 1 s.d. 18)</h2>
+            <p class="text-xs text-slate-600 mt-0.5">Jumlah laporan Amalan Yaumi tercatat setiap pekan</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-900 border border-emerald-200 text-xs font-bold shrink-0">18 Pekan</span>
+        </div>
+
+        <% const maxWeekly = Math.max(1, ...weeklyTrend.map((w) => Number(w.count || 0))); %>
+        <div class="overflow-x-auto overscroll-x-contain">
+          <div class="min-w-[34rem]">
+            <div class="h-48 flex items-end gap-1.5 pt-6 px-1.5 border-b border-slate-300 bg-[#F6FAF8] rounded-t-xl">
+              <% weeklyTrend.forEach((w) => { %>
+                <% const countVal = Number(w.count || 0); %>
+                <% const barHeight = Math.max(5, Math.round((countVal / maxWeekly) * 100)); %>
+                <div tabindex="0"
+                     title="<%= w.label %>: <%= countVal %> laporan"
+                     aria-label="<%= w.label %>: <%= countVal %> laporan"
+                     class="flex-1 flex flex-col items-center gap-1 h-full justify-end group focus:outline-none">
+                  <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity tabular-nums"><%= countVal %></span>
+                  <div data-bar-height="<%= barHeight %>" class="w-full h-1 rounded-t <%= countVal > 0 ? 'bg-emerald-700 group-hover:bg-emerald-800 group-focus:ring-2 group-focus:ring-amber-500' : 'bg-slate-300' %> transition-all"></div>
+                </div>
+              <% }) %>
+            </div>
+            <div class="flex items-center gap-1.5 mt-2 px-1.5">
+              <% weeklyTrend.forEach((w) => { %>
+                <span class="flex-1 text-center text-[10px] font-mono text-slate-600"><%= w.label %></span>
+              <% }) %>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white p-5 sm:p-6 rounded-2xl border border-emerald-950/10 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">Partisipasi Laporan Yaumi per Fakultas</h2>
+            <p class="text-xs text-slate-600 mt-0.5">Sebaran entri mutaba'ah tercatat berdasarkan fakultas</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-900 border border-emerald-200 text-xs font-bold shrink-0"><%= fakultasStats.length %> Fakultas</span>
+        </div>
+
+        <% const maxFak = Math.max(1, ...fakultasStats.map((f) => Number(f.total_laporan || 0))); %>
+        <div class="space-y-3 max-h-52 overflow-y-auto pr-1.5">
+          <% if (fakultasStats.length === 0) { %>
+            <p class="text-xs text-slate-600 py-8 text-center">Belum ada data partisipasi fakultas pada periode ini.</p>
+          <% } else { %>
+            <% fakultasStats.forEach((f) => { %>
+              <% const lapVal = Number(f.total_laporan || 0); %>
+              <% const widthPct = Math.round((lapVal / maxFak) * 100); %>
+              <div>
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-200 font-mono text-[11px] font-bold shrink-0"><%= f.kode_fakultas %></span>
+                    <span class="font-semibold text-slate-800 truncate"><%= f.nama_fakultas %></span>
+                  </div>
+                  <span class="font-bold text-slate-900 tabular-nums ml-2"><%= lapVal.toLocaleString('id-ID') %></span>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div data-bar-width="<%= widthPct %>" class="h-full w-0 bg-emerald-700 rounded-full transition-all"></div>
+                </div>
+              </div>
+            <% }) %>
+          <% } %>
+        </div>
+      </div>
+    </div>
+
+  <% } else if (roleMode === 'mentor') { %>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-[#06281E] text-white p-5 rounded-xl border border-emerald-900 border-b-2 border-b-amber-400 shadow-sm">
+        <p class="text-xs font-bold text-emerald-100">Peserta Binaan</p>
+        <p class="text-3xl font-extrabold text-amber-300 mt-2 tabular-nums"><%= Number(safeStats.totalPeserta || 0) %></p>
+      </div>
+      <div class="bg-white p-5 rounded-xl border border-emerald-950/10 shadow-sm">
+        <p class="text-xs font-bold text-slate-600">Kelompok Halaqah</p>
+        <p class="text-3xl font-extrabold text-slate-900 mt-2 tabular-nums"><%= Number(safeStats.totalKelompok || 0) %></p>
+      </div>
+      <div class="bg-white p-5 rounded-xl border border-emerald-950/10 shadow-sm">
+        <p class="text-xs font-bold text-slate-600">Laporan Yaumi Masuk</p>
+        <p class="text-3xl font-extrabold text-emerald-800 mt-2 tabular-nums"><%= Number(safeStats.laporanYaumiBinaan || 0) %></p>
+      </div>
+      <div class="bg-white p-5 rounded-xl border border-emerald-950/10 shadow-sm">
+        <p class="text-xs font-bold text-slate-600">Rata-rata Nilai Praktik</p>
+        <p class="text-3xl font-extrabold text-amber-700 mt-2 tabular-nums"><%= Number(safeStats.rataNilaiPraktikBinaan || 0) %></p>
+      </div>
+    </div>
+
+  <% } else { %>
+    <% if (safeStats.info) { %>
+      <% const riwayatList = Array.isArray(safeStats.riwayatYaumi) ? safeStats.riwayatYaumi : []; %>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-[#06281E] text-white p-5 rounded-xl border border-emerald-900 border-b-2 border-b-amber-400 shadow-sm">
+          <p class="text-xs font-bold text-emerald-100">Pekan Yaumi Terisi</p>
+          <p class="text-3xl font-extrabold text-amber-300 mt-2 tabular-nums">
+            <%= Number(safeStats.totalYaumiTerisi || 0) %>
+            <span class="text-sm font-semibold text-emerald-100">/ <%= Number(safeStats.totalSesiYaumiTersedia || 0) %> pekan</span>
+          </p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-emerald-950/10 shadow-sm">
+          <p class="text-xs font-bold text-slate-600">Kelompok &amp; Asisten Pembina</p>
+          <p class="text-base font-extrabold text-slate-900 mt-2"><%= safeStats.info.nama_kelompok || 'Menunggu Penempatan' %></p>
+          <p class="text-xs text-slate-600 mt-0.5"><%= safeStats.info.mentor_nama || '-' %></p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-emerald-950/10 shadow-sm">
+          <p class="text-xs font-bold text-slate-600">Nilai Praktik Asistensi</p>
+          <p class="text-3xl font-extrabold text-emerald-800 mt-2 tabular-nums">
+            <%= safeStats.info.nilai_mentor !== null ? safeStats.info.nilai_mentor : 'Berjalan' %>
+          </p>
+        </div>
+      </div>
+
+      <div class="bg-white p-5 sm:p-6 rounded-2xl border border-emerald-950/10 shadow-sm">
+        <h2 class="text-sm font-extrabold text-slate-900 mb-3">Status Pengisian Amalan Yaumi per Pekan</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+          <% riwayatList.forEach((r) => { %>
+            <a href="/yaumi"
+               class="block p-3.5 rounded-lg border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 <%= r.log_id ? 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100/80' : 'border-slate-300 bg-slate-50 hover:bg-slate-100' %>">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-slate-900">Pekan <%= r.pekan_ke %></span>
+                <span class="w-2 h-2 rounded-full <%= r.log_id ? 'bg-emerald-700' : 'bg-slate-400' %>" aria-hidden="true"></span>
+              </div>
+              <p class="text-xs font-bold <%= r.log_id ? 'text-emerald-900' : 'text-slate-600' %> mt-2 tabular-nums">
+                <%= r.log_id ? `${r.item_terisi}/${r.total_item} Item` : 'Belum Diisi' %>
+              </p>
+            </a>
+          <% }) %>
+        </div>
+      </div>
+    <% } %>
+  <% } %>
+
+  <!-- 4. AGENDA & EVENT ASISTENSI AGAMA ISLAM (LANGSUNG DI ATAS KANVAS UNTUK RITME VISUAL) -->
+  <section id="section-event-aai" class="space-y-4 pt-1">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
+          Agenda &amp; Event <span class="text-emerald-800">Asistensi Agama Islam</span>
+        </h2>
+        <p class="text-xs text-slate-600 mt-0.5">Kajian akbar, pelatihan asisten, dan kegiatan resmi tingkat universitas maupun fakultas.</p>
+      </div>
+      <span class="px-3 py-1 rounded-lg bg-white text-emerald-900 border border-emerald-200 text-xs font-bold self-start shadow-sm">
+        <%= eventList.length %> Agenda Terjadwal
+      </span>
+    </div>
+
+    <% if (eventList.length === 0) { %>
+      <div class="rounded-2xl border border-dashed border-emerald-900/20 bg-white/80 py-8 px-4 text-center">
+        <p class="text-sm font-semibold text-slate-700">Belum ada jadwal event yang dipublikasikan saat ini.</p>
+        <p class="text-xs text-slate-600 mt-1">
+          <%= canManageEvent ? 'Klik tombol "+ Tambah Event" di banner atas untuk mempublikasikan agenda baru.' : 'Agenda resmi universitas dan fakultas akan tampil di sini.' %>
+        </p>
+      </div>
+    <% } else { %>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <% eventList.forEach((ev) => { %>
+          <article class="rounded-xl border border-emerald-950/10 p-4 flex flex-col justify-between bg-white shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-150">
+            <div>
+              <% if (ev.gambar_url) { %>
+                <div class="relative aspect-[16/9] w-full overflow-hidden rounded-lg mb-3 bg-slate-100 border border-slate-200 group">
+                  <img src="<%= ev.gambar_url %>" alt="<%= ev.judul %>"
+                       data-img="<%= ev.gambar_url %>" data-title="<%= ev.judul %>"
+                       @click="previewModalUrl = $el.dataset.img; previewModalTitle = $el.dataset.title"
+                       class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 cursor-pointer" />
+                  <button type="button"
+                          data-img="<%= ev.gambar_url %>" data-title="<%= ev.judul %>"
+                          @click="previewModalUrl = $el.dataset.img; previewModalTitle = $el.dataset.title"
+                          class="absolute bottom-2 right-2 min-h-[36px] px-3 py-1 rounded-md bg-slate-900/90 text-white text-xs font-bold opacity-95 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus:opacity-100 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+                    Perbesar Poster
+                  </button>
+                </div>
+              <% } %>
+
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[11px] font-extrabold uppercase">
+                  <%= ev.kode_fakultas ? `Fakultas ${ev.kode_fakultas}` : 'Universitas' %>
+                </span>
+                <span class="text-xs font-semibold text-slate-600 tabular-nums">
+                  <%= new Date(ev.tanggal_mulai).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) %>
+                </span>
+              </div>
+              <h3 class="text-sm font-extrabold text-slate-900 leading-snug"><%= ev.judul %></h3>
+              <% if (ev.deskripsi) { %>
+                <p class="text-xs text-slate-700 mt-1.5 line-clamp-2"><%= ev.deskripsi %></p>
+              <% } %>
+              <div class="mt-3 space-y-1 text-xs text-slate-600">
+                <p><strong>Waktu:</strong> <%= new Date(ev.tanggal_mulai).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) %> WIB</p>
+                <p><strong>Lokasi:</strong> <%= ev.lokasi || 'Kampus Unand' %></p>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <% if (ev.tautan_pendaftaran) { %>
+                <a href="<%= ev.tautan_pendaftaran %>" target="_blank" rel="noopener"
+                   class="inline-flex items-center min-h-[40px] text-xs font-bold text-emerald-800 hover:text-emerald-900 underline underline-offset-4 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">
+                  Buka Tautan Kegiatan
+                </a>
+              <% } else { %>
+                <span class="text-xs text-slate-600">Target: <%= ev.target_role %></span>
+              <% } %>
+
+              <% if (canManageEvent) { %>
+                <div class="flex items-center gap-1.5">
+                  <form action="/dashboard/events/<%= ev.id %>/remind" method="POST" class="inline">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                    <button type="submit" title="Kirim Reminder Notifikasi & WhatsApp"
+                            class="min-h-[40px] px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-700">
+                      <%= ev.reminder_sent_at ? 'Kirim Ulang WA' : 'Blast Reminder WA' %>
+                    </button>
+                  </form>
+                  <form action="/dashboard/events/<%= ev.id %>/delete" method="POST" class="inline"
+                        onsubmit="return confirm('Hapus event ini?')">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                    <button type="submit"
+                            class="min-h-[40px] px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-800 text-xs font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-700">
+                      Hapus
+                    </button>
+                  </form>
+                </div>
+              <% } %>
+            </div>
+          </article>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+
+  <!-- 5. MITRA & SPONSORSHIP RESMI AAI UNAND -->
+  <section class="bg-white/90 rounded-2xl border border-emerald-950/10 p-5 sm:p-6 shadow-sm space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3.5">
+      <div>
+        <h2 class="text-base font-extrabold text-slate-900">Mitra &amp; Sponsorship Resmi</h2>
+        <p class="text-xs text-slate-600 mt-0.5">Lembaga mitra dakwah, pendanaan kegiatan, dan pendukung pembinaan karakter mahasiswa Unand.</p>
+      </div>
+    </div>
+
+    <% if (sponsorList.length === 0) { %>
+      <div class="rounded-xl border border-dashed border-slate-300 bg-[#F6FAF8] py-7 px-4 text-center">
+        <p class="text-sm font-semibold text-slate-700">Belum ada data mitra sponsorship yang ditampilkan.</p>
+        <p class="text-xs text-slate-600 mt-1">
+          <%= canManageSponsor ? 'Klik tombol "+ Kelola Sponsor" di banner atas untuk menambahkan mitra resmi.' : 'Daftar mitra resmi kegiatan AAI akan muncul di sini.' %>
+        </p>
+      </div>
+    <% } else { %>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <% sponsorList.forEach((sp) => { %>
+          <article class="rounded-xl border <%= sp.is_active ? 'border-slate-200 bg-white' : 'border-dashed border-slate-400 bg-slate-50 opacity-75' %> p-4 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2.5">
+                <span class="px-2 py-0.5 rounded text-[11px] font-extrabold uppercase
+                  <%= sp.tingkat === 'utama' ? 'bg-amber-100 text-amber-950' : sp.tingkat === 'media_partner' ? 'bg-slate-200 text-slate-900' : 'bg-emerald-100 text-emerald-900' %>">
+                  <%= sp.tingkat === 'utama' ? 'Sponsor Utama' : sp.tingkat === 'media_partner' ? 'Media Partner' : 'Mitra Pendukung' %>
+                </span>
+              </div>
+
+              <div class="flex items-center gap-3">
+                <% if (sp.logo_url) { %>
+                  <img src="<%= sp.logo_url %>" alt="<%= sp.nama_sponsor %>" class="w-11 h-11 rounded-lg object-contain border border-slate-200 bg-white p-1 shrink-0" />
+                <% } else { %>
+                  <div class="w-11 h-11 rounded-lg bg-[#06281E] text-amber-300 font-extrabold text-sm flex items-center justify-center shrink-0">
+                    <%= sp.nama_sponsor.slice(0, 2).toUpperCase() %>
+                  </div>
+                <% } %>
+                <div class="min-w-0">
+                  <h3 class="text-sm font-extrabold text-slate-900 truncate"><%= sp.nama_sponsor %></h3>
+                  <p class="text-xs text-slate-600 line-clamp-2"><%= sp.deskripsi_singkat || 'Mitra Pembinaan AAI Unand' %></p>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-3 pt-2.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <% if (sp.website_url) { %>
+                <a href="<%= sp.website_url %>" target="_blank" rel="noopener"
+                   class="inline-flex items-center min-h-[36px] font-bold text-emerald-800 hover:underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">
+                  Kunjungi Mitra
+                </a>
+              <% } else { %>
+                <span class="text-slate-600">Mitra Resmi</span>
+              <% } %>
+
+              <% if (canManageSponsor) { %>
+                <div class="flex items-center gap-1.5">
+                  <form action="/dashboard/sponsors/<%= sp.id %>/toggle" method="POST" class="inline">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                    <button type="submit" class="min-h-[36px] px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">
+                      <%= sp.is_active ? 'Sembunyikan' : 'Tampilkan' %>
+                    </button>
+                  </form>
+                  <form action="/dashboard/sponsors/<%= sp.id %>/delete" method="POST" class="inline"
+                        onsubmit="return confirm('Hapus sponsor ini?')">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                    <button type="submit" class="min-h-[36px] px-2.5 py-1 rounded-md bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-800 font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-700">
+                      Hapus
+                    </button>
+                  </form>
+                </div>
+              <% } %>
+            </div>
+          </article>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+
+  <!-- LIGHTBOX MODAL PREVIEW POSTER EVENT -->
+  <div x-show="previewModalUrl" x-cloak x-transition
+       role="dialog" aria-modal="true" :aria-label="previewModalTitle || 'Preview Poster Event'"
+       @click.self="previewModalUrl = null"
+       class="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-3xl w-full p-4 border border-slate-200 shadow-xl space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+        <h3 class="text-sm font-extrabold text-slate-900 truncate pr-4" x-text="previewModalTitle"></h3>
+        <button type="button" @click="previewModalUrl = null"
+                class="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">
+          Tutup
+        </button>
+      </div>
+      <div class="flex justify-center bg-slate-50 rounded-lg p-2">
+        <img :src="previewModalUrl" :alt="previewModalTitle" class="max-h-[75vh] w-auto object-contain rounded-md" />
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  document.querySelectorAll('[data-bar-height]').forEach(function (el) {
+    el.style.height = el.getAttribute('data-bar-height') + '%';
+  });
+  document.querySelectorAll('[data-bar-width]').forEach(function (el) {
+    el.style.width = el.getAttribute('data-bar-width') + '%';
+  });
+</script>

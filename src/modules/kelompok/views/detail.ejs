@@ -1,0 +1,195 @@
+<div class="space-y-6" x-data="{ moveModal: null, mentorModal: false }">
+  <!-- Header Card & Navigasi -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Kelompok <%= kelompok.nama_kelompok %></h1>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border <%= kelompok.kategori_gender === 'Ikhwan' ? 'bg-sky-50 text-sky-800 border-sky-200' : 'bg-pink-50 text-pink-800 border-pink-200' %>">
+          <%= kelompok.kategori_gender %>
+        </span>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1 tabular-nums">
+        Kapasitas terisi: <strong class="text-slate-900"><%= anggota.length %></strong> / <%= kelompok.kapasitas %> peserta aktif
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <% if (can('kelompok.override')) { %>
+        <button type="button" @click="mentorModal = true"
+                class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold rounded-xl transition">
+          Ganti Mentor (Override)
+        </button>
+      <% } %>
+      <a href="/kelompok"
+         class="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+        <span>Daftar Kelompok</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Kartu Informasi Mentor -->
+  <% const mInit = String(kelompok.mentor_nama || 'M').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase(); %>
+  <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl <%= kelompok.kategori_gender === 'Ikhwan' ? 'bg-sky-100 text-sky-800' : 'bg-pink-100 text-pink-800' %> font-extrabold text-xs flex items-center justify-center shrink-0">
+        <%= mInit %>
+      </div>
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Mentor Pendamping</p>
+        <p class="font-extrabold text-slate-900 mt-0.5"><%= kelompok.mentor_nama %></p>
+        <p class="text-xs font-mono text-slate-500">NIM: <%= kelompok.mentor_nim %></p>
+      </div>
+    </div>
+    <div>
+      <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Asal Fakultas / Prodi</p>
+      <p class="font-bold text-slate-800 mt-1"><%= kelompok.mentor_fakultas %> &mdash; <%= kelompok.mentor_prodi %></p>
+    </div>
+    <div>
+      <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Kontak Koordinasi</p>
+      <p class="font-bold font-mono text-emerald-700 mt-1"><%= kelompok.mentor_hp || 'Nomor HP belum dicantumkan' %></p>
+      <p class="text-xs text-slate-500"><%= kelompok.mentor_email %></p>
+    </div>
+  </div>
+
+  <!-- Tabel Anggota Kelompok -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+    <div class="px-5 py-3.5 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
+      <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Daftar Mahasiswa Anggota Kelompok</h2>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50/60 text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+          <tr>
+            <th class="px-4 py-3 text-left">No</th>
+            <th class="px-4 py-3 text-left">NIM</th>
+            <th class="px-4 py-3 text-left">Nama Mahasiswa</th>
+            <th class="px-4 py-3 text-left">Fakultas / Prodi</th>
+            <th class="px-4 py-3 text-left">No. WhatsApp</th>
+            <% if (can('kelompok.override')) { %>
+              <th class="px-4 py-3 text-right">Penyesuaian Manual</th>
+            <% } %>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <% if (anggota.length === 0) { %>
+            <tr>
+              <td colspan="<%= can('kelompok.override') ? 6 : 5 %>" class="px-4 py-10 text-center text-slate-400">
+                Belum ada anggota aktif di kelompok ini.
+              </td>
+            </tr>
+          <% } %>
+
+          <% anggota.forEach((a, idx) => { %>
+            <tr class="hover:bg-slate-50/70 transition">
+              <td class="px-4 py-3 text-xs font-mono text-slate-500 tabular-nums"><%= idx + 1 %></td>
+              <td class="px-4 py-3 font-mono text-xs font-bold text-slate-800"><%= a.nim %></td>
+              <td class="px-4 py-3 font-bold text-slate-900"><%= a.nama_lengkap %></td>
+              <td class="px-4 py-3 text-xs text-slate-700">
+                <span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono font-bold mr-1"><%= a.kode_fakultas %></span>
+                <%= a.nama_prodi %>
+              </td>
+              <td class="px-4 py-3 font-mono text-xs text-slate-600"><%= a.no_hp || '-' %></td>
+              <% if (can('kelompok.override')) { %>
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                  <button type="button"
+                          @click='moveModal = { anggota_id: <%= a.anggota_id %>, nama: <%- JSON.stringify(a.nama_lengkap) %>, nim: "<%= a.nim %>" }'
+                          class="px-3 py-1.5 text-xs font-bold bg-slate-50 hover:bg-amber-50 text-slate-700 hover:text-amber-800 border border-slate-200 hover:border-amber-200 rounded-xl transition">
+                    Pindah Kelompok
+                  </button>
+                </td>
+              <% } %>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal Pindah Anggota Kelompok -->
+  <% if (can('kelompok.override')) { %>
+    <div x-show="moveModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+      <div @click.away="moveModal = null" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+        <h3 class="text-base font-extrabold text-slate-900">Pindahkan Anggota Kelompok</h3>
+        <p class="text-xs text-slate-600 mt-1">
+          Peserta: <strong x-text="moveModal?.nama"></strong> (<span class="font-mono" x-text="moveModal?.nim"></span>)
+        </p>
+
+        <% if (sameGenderGroups.length === 0) { %>
+          <div class="mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 leading-relaxed">
+            Belum ada kelompok <strong><%= kelompok.kategori_gender %></strong> lain pada periode aktif ini. Buat kelompok baru terlebih dahulu melalui menu <strong>Kelompok Asistensi &rarr; Buat Kelompok Manual</strong>.
+          </div>
+          <div class="flex justify-end pt-4">
+            <button type="button" @click="moveModal = null" class="px-4 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">
+              Tutup
+            </button>
+          </div>
+        <% } else { %>
+          <form action="/kelompok/<%= kelompok.id %>/move-member" method="POST" class="mt-4 space-y-4">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+            <input type="hidden" name="anggota_id" :value="moveModal?.anggota_id" />
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">
+                Kelompok Tujuan (Kategori <%= kelompok.kategori_gender %>)
+              </label>
+              <select name="target_kelompok_id" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+                <option value="">-- Pilih Kelompok Tujuan --</option>
+                <% sameGenderGroups.forEach((g) => { %>
+                  <option value="<%= g.id %>"><%= g.nama_kelompok %> - Mentor: <%= g.mentor_nama %> (<%= g.jumlah_anggota %>/<%= g.kapasitas %>)</option>
+                <% }) %>
+              </select>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button type="button" @click="moveModal = null" class="px-4 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">
+                Batal
+              </button>
+              <button type="submit" class="px-4 py-2 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl transition">
+                Pindahkan Peserta
+              </button>
+            </div>
+          </form>
+        <% } %>
+      </div>
+    </div>
+
+    <!-- Modal Ganti Mentor -->
+    <div x-show="mentorModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+      <div @click.away="mentorModal = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+        <h3 class="text-base font-extrabold text-slate-900">Ganti Mentor Kelompok <%= kelompok.nama_kelompok %></h3>
+        <p class="text-xs text-slate-500 mt-1">
+          Hanya mentor aktif kategori <strong><%= kelompok.kategori_gender %></strong> yang ditampilkan.
+        </p>
+
+        <form action="/kelompok/<%= kelompok.id %>/change-mentor" method="POST" class="mt-4 space-y-4">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Pilih Mentor Pengganti</label>
+            <select name="new_mentor_id" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+              <option value="">-- Pilih Mentor --</option>
+              <% eligibleMentors.forEach((m) => { %>
+                <option value="<%= m.id %>" <%= Number(m.id) === Number(kelompok.mentor_id) ? 'disabled' : '' %>>
+                  <%= m.nama_lengkap %> (<%= m.nim %>) &mdash; Beban saat ini: <%= m.beban_saat_ini %> peserta
+                </option>
+              <% }) %>
+            </select>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" @click="mentorModal = false" class="px-4 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">
+              Batal
+            </button>
+            <button type="submit" class="px-4 py-2 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl transition">
+              Simpan Perubahan Mentor
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  <% } %>
+</div>

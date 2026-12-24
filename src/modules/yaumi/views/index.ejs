@@ -1,0 +1,907 @@
+<div class="space-y-6" x-data="{
+  adminTab: '<%= ['sesi', 'hasil_peserta', 'hasil_mentor'].includes(filters.tab) ? filters.tab : 'sesi' %>',
+  mentorTab: '<%= ['binaan', 'isi_mentor'].includes(filters.tab) ? filters.tab : 'binaan' %>',
+  openDetailId: null
+}">
+  <!-- Header Card -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Mutaba'ah Amalan Yaumi Pekanan</h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1">
+        <% if (isAdmin) { %>
+          Kelola jadwal pekanan, atur indikator mutaba'ah, terbitkan ke Mentor &amp; Peserta, serta periksa rincian capaian.
+        <% } else if (isDosen) { %>
+          Pemantauan mutaba'ah Amalan Yaumi mahasiswa binaan di bawah koordinasi Mentor PJ Anda.
+        <% } else if (isMentor) { %>
+          Periksa rincian Amalan Yaumi adik binaan Anda serta laporkan mutaba'ah pribadi Anda langsung ke Admin.
+        <% } else { %>
+          Isi laporan Amalan Yaumi pekanan yang telah diterbitkan oleh Admin AAI.
+        <% } %>
+      </p>
+    </div>
+
+    <% if (activePeriode && (isAdmin || isMentor || isDosen)) { %>
+      <div class="flex flex-wrap gap-2 shrink-0">
+        <a href="/yaumi/export/csv?responden=peserta&sesi_id=<%= encodeURIComponent(filters.sesi_id) %>&kelompok_id=<%= encodeURIComponent(filters.kelompok_id) %>&search=<%= encodeURIComponent(filters.search) %>"
+           class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>CSV Rincian Peserta</span>
+        </a>
+        <% if (isAdmin) { %>
+          <a href="/yaumi/export/csv?responden=mentor&sesi_id=<%= encodeURIComponent(filters.sesi_id) %>&search=<%= encodeURIComponent(filters.search) %>"
+             class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>CSV Rincian Mentor</span>
+          </a>
+        <% } %>
+      </div>
+    <% } %>
+  </div>
+
+  <% if (!activePeriode) { %>
+    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-sm text-amber-900">
+      Belum ada periode akademik aktif saat ini.
+    </div>
+  <% } else { %>
+
+    <!-- =================================================================== -->
+    <!-- MODE 1: ADMIN                                                       -->
+    <!-- =================================================================== -->
+    <% if (isAdmin) { %>
+      <div class="inline-flex flex-wrap p-1 rounded-2xl bg-slate-200/70 border border-slate-200/80 gap-1">
+        <button type="button" @click="adminTab = 'sesi'; openDetailId = null"
+                :class="adminTab === 'sesi' ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                class="px-4 py-2 rounded-xl text-xs transition">
+          1. Kelola &amp; Terbitkan Sesi (<%= sesiList.length %>)
+        </button>
+        <button type="button" @click="adminTab = 'hasil_peserta'; openDetailId = null"
+                :class="adminTab === 'hasil_peserta' ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                class="px-4 py-2 rounded-xl text-xs transition">
+          2. Hasil Yaumi Peserta (<%= pesertaLogs.length %>)
+        </button>
+        <button type="button" @click="adminTab = 'hasil_mentor'; openDetailId = null"
+                :class="adminTab === 'hasil_mentor' ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                class="px-4 py-2 rounded-xl text-xs transition">
+          3. Hasil Yaumi Mentor (<%= mentorLogs.length %>)
+        </button>
+      </div>
+
+      <!-- ADMIN TAB 1: PEMBUATAN & PUBLIKASI SESI PEKANAN -->
+      <div x-show="adminTab === 'sesi'" class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
+          <h2 class="text-sm font-extrabold text-slate-900">Buat Sesi Amalan Yaumi Baru</h2>
+          <p class="text-xs text-slate-500 mt-0.5 mb-4">
+            Tersimpan sebagai <strong>Draft</strong> terlebih dahulu sebelum Anda tekan <strong>Oke &amp; Share Sekarang</strong>.
+          </p>
+
+          <form action="/yaumi/sesi" method="POST" class="space-y-3.5">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Pekan Ke- *</label>
+                <input type="number" name="pekan_ke" value="<%= sesiList.length + 1 %>" min="1" max="24" required
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold" />
+              </div>
+              <div class="col-span-2">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Label Pekan *</label>
+                <input type="text" name="judul_pekan" placeholder="Pekan 1 : 31 Agu - 6 Sep" required
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Mulai *</label>
+                <input type="date" name="tanggal_mulai" required
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Batas Akhir Isi *</label>
+                <input type="date" name="tanggal_selesai" required
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Sasaran Pengisian</label>
+              <select name="target_responden" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                <option value="semua" selected>Semua (Mentor &amp; Peserta)</option>
+                <option value="peserta">Hanya Mahasiswa Peserta</option>
+                <option value="mentor">Hanya Mentor / Asisten</option>
+              </select>
+            </div>
+
+            <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2.5 max-h-64 overflow-y-auto">
+              <p class="text-xs font-extrabold text-slate-800">Indikator Mutaba'ah Aktif:</p>
+              <% Object.keys(masterGrouped).forEach((grup) => { %>
+                <div>
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-800 mb-1"><%= grup %></p>
+                  <% masterGrouped[grup].forEach((ind) => { %>
+                    <label class="flex items-center justify-between text-xs py-1 px-2 rounded-lg hover:bg-white cursor-pointer">
+                      <span class="flex items-center gap-2">
+                        <input type="checkbox" name="amalan_ids" value="<%= ind.id %>" checked
+                               class="rounded border-slate-300 text-emerald-700" />
+                        <span class="font-medium text-slate-700"><%= ind.nama_amalan %></span>
+                      </span>
+                      <span class="text-[11px] font-mono text-slate-500"><%= ind.target_pekanan %> <%= ind.satuan %></span>
+                    </label>
+                  <% }) %>
+                </div>
+              <% }) %>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Instruksi Tambahan (Opsional)</label>
+              <input type="text" name="catatan_admin" placeholder="Contoh: Wajib diisi sebelum Ahad pukul 21.00 WIB"
+                     class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            </div>
+
+            <button type="submit"
+                    class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+              Simpan Sebagai Draft Sesi
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+          <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Daftar Sesi Amalan Yaumi Pekanan</h2>
+            <span class="text-xs font-bold text-slate-500 tabular-nums"><%= sesiList.length %> Sesi</span>
+          </div>
+
+          <div class="divide-y divide-slate-100">
+            <% if (sesiList.length === 0) { %>
+              <p class="p-10 text-center text-sm text-slate-400">Belum ada sesi Amalan Yaumi yang dibuat pada periode ini.</p>
+            <% } %>
+
+            <% sesiList.forEach((s) => { %>
+              <div class="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-50/60 transition">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-extrabold text-sm text-slate-900"><%= s.judul_pekan %></span>
+                    <% if (s.status_publikasi === 'draft') { %>
+                      <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 uppercase">Draft</span>
+                    <% } else if (s.status_publikasi === 'published') { %>
+                      <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 uppercase">Aktif / Tayang</span>
+                    <% } else { %>
+                      <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 uppercase">Ditutup</span>
+                    <% } %>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-1.5 font-mono">
+                    <%= s.tanggal_mulai %> s.d. <%= s.tanggal_selesai %>
+                    <span class="font-sans text-slate-400 mx-1">&bull;</span>
+                    <span class="font-sans"><%= s.jumlah_indikator %> Indikator &bull; Sasaran: <strong class="uppercase text-slate-700"><%= s.target_responden %></strong></span>
+                  </p>
+                  <div class="flex items-center gap-3 mt-1.5 text-[11px] font-semibold text-emerald-700 tabular-nums">
+                    <span>Peserta: <%= s.total_respon_peserta %> laporan</span>
+                    <span class="text-slate-300">|</span>
+                    <span>Mentor: <%= s.total_respon_mentor %> laporan</span>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                  <% if (s.status_publikasi === 'draft') { %>
+                    <form action="/yaumi/sesi/<%= s.id %>/publish" method="POST">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                      <button type="submit"
+                              onclick="return confirm('Terbitkan dan bagikan sesi ini ke seluruh Mentor dan Peserta sekarang?')"
+                              class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+                        Oke &amp; Share Sekarang
+                      </button>
+                    </form>
+                  <% } else if (s.status_publikasi === 'published') { %>
+                    <form action="/yaumi/sesi/<%= s.id %>/close" method="POST">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                      <button type="submit" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+                        Tutup Sesi
+                      </button>
+                    </form>
+                  <% } %>
+                </div>
+              </div>
+            <% }) %>
+          </div>
+        </div>
+      </div>
+
+      <!-- ADMIN TAB 2: HASIL YAUMI PESERTA -->
+      <div x-show="adminTab === 'hasil_peserta'" x-cloak class="space-y-4">
+        <form method="GET" action="/yaumi" class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <input type="hidden" name="tab" value="hasil_peserta" />
+          <input type="text" name="search" value="<%= filters.search %>" placeholder="Cari NIM / nama peserta..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          <select name="sesi_id" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+            <option value="">Semua Pekan</option>
+            <% sesiList.forEach((s) => { %>
+              <option value="<%= s.id %>" <%= String(filters.sesi_id) === String(s.id) ? 'selected' : '' %>><%= s.judul_pekan %></option>
+            <% }) %>
+          </select>
+          <select name="kelompok_id" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+            <option value="">Semua Kelompok</option>
+            <% kelompokOptions.forEach((k) => { %>
+              <option value="<%= k.id %>" <%= String(filters.kelompok_id) === String(k.id) ? 'selected' : '' %>><%= k.nama_kelompok %></option>
+            <% }) %>
+          </select>
+          <button type="submit" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition">Terapkan Filter</button>
+        </form>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50/80 text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+              <tr>
+                <th class="px-4 py-3.5 text-left">Pekan</th>
+                <th class="px-4 py-3.5 text-left">Mahasiswa Peserta</th>
+                <th class="px-4 py-3.5 text-left">Kelompok &amp; Mentor</th>
+                <th class="px-4 py-3.5 text-center">Capaian Utama</th>
+                <th class="px-4 py-3.5 text-left">Topik Bahasan</th>
+                <th class="px-4 py-3.5 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <% if (pesertaLogs.length === 0) { %>
+                <tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">Belum ada laporan Amalan Yaumi peserta.</td></tr>
+              <% } %>
+              <% pesertaLogs.forEach((r) => { %>
+                <% const initials = String(r.nama_lengkap || 'M').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase(); %>
+                <tr class="hover:bg-slate-50/70 transition">
+                  <td class="px-4 py-3.5 text-xs font-bold text-slate-800 whitespace-nowrap"><%= r.judul_pekan %></td>
+                  <td class="px-4 py-3.5">
+                    <div class="flex items-center gap-3">
+                      <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center shrink-0">
+                        <%= initials %>
+                      </div>
+                      <div>
+                        <p class="font-bold text-slate-900 leading-snug"><%= r.nama_lengkap %></p>
+                        <p class="text-[11px] font-mono text-slate-500"><%= r.nim %> &bull; <%= r.kode_fakultas %></p>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-4 py-3.5 text-xs">
+                    <p class="font-bold text-slate-800"><%= r.nama_kelompok || '-' %></p>
+                    <p class="text-slate-500"><%= r.mentor_nama || '-' %></p>
+                  </td>
+                  <td class="px-4 py-3.5 text-center text-xs tabular-nums">
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold">
+                      <span>Sholat: <strong><%= r.sholat_fardhu %>x</strong></span>
+                      <span class="text-slate-300">|</span>
+                      <span class="text-emerald-700">Tilawah: <strong><%= r.tilawah_halaman %> hal</strong></span>
+                    </div>
+                    <span class="block text-[10px] text-slate-400 mt-1"><%= r.totalFilled %>/<%= r.totalItems %> indikator terisi</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-xs max-w-xs">
+                    <p class="font-semibold text-slate-700 truncate"><%= r.topik_bahasan || '-' %></p>
+                  </td>
+                  <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                    <button type="button"
+                            @click="openDetailId = (openDetailId === <%= r.log_id %> ? null : <%= r.log_id %>)"
+                            class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-xl border border-emerald-200/80 transition">
+                      <span x-text="openDetailId === <%= r.log_id %> ? 'Tutup Detail' : 'Lihat Detail'"></span>
+                    </button>
+                  </td>
+                </tr>
+                <tr x-show="openDetailId === <%= r.log_id %>" x-cloak class="bg-slate-50/90">
+                  <td colspan="6" class="p-4 sm:p-5">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4 shadow-2xs">
+                      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                        <div>
+                          <p class="text-sm font-extrabold text-slate-900">Rincian Mutaba'ah: <%= r.nama_lengkap %> (<span class="font-mono"><%= r.nim %></span>)</p>
+                          <p class="text-xs text-slate-500 mt-0.5"><%= r.judul_pekan %> &bull; Dikirim pada <%= new Date(r.submitted_at).toLocaleString('id-ID') %></p>
+                        </div>
+                        <span class="px-3 py-1 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">
+                          <%= r.nama_kelompok || '-' %> &bull; Mentor: <%= r.mentor_nama || '-' %>
+                        </span>
+                      </div>
+
+                      <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                        <% Object.keys(r.detailsByCategory).forEach((catName) => { %>
+                          <div class="border border-slate-200/90 rounded-xl overflow-hidden">
+                            <div class="px-3.5 py-2 bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
+                              <%= catName %>
+                            </div>
+                            <div class="divide-y divide-slate-100">
+                              <% r.detailsByCategory[catName].forEach((item) => { %>
+                                <div class="px-3.5 py-2.5 flex items-center justify-between text-xs">
+                                  <span class="text-slate-700 font-medium"><%= item.nama_amalan %></span>
+                                  <span class="font-mono font-bold text-slate-900 tabular-nums">
+                                    <%= item.nilai_capaian %> <span class="font-sans font-normal text-slate-400"><%= item.satuan %></span>
+                                  </span>
+                                </div>
+                              <% }) %>
+                            </div>
+                          </div>
+                        <% }) %>
+                      </div>
+
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                          <p class="font-bold text-slate-700 mb-1">Topik Bahasan Asistensi:</p>
+                          <p class="text-slate-800"><%= r.topik_bahasan || '-' %></p>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                          <p class="font-bold text-slate-700 mb-1">Kesan, Saran, atau Usulan:</p>
+                          <p class="text-slate-800"><%= r.kesan_saran || '-' %></p>
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ADMIN TAB 3: HASIL YAUMI MENTOR -->
+      <div x-show="adminTab === 'hasil_mentor'" x-cloak class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-x-auto">
+        <div class="px-5 py-3.5 bg-slate-50/80 border-b border-slate-200/80">
+          <p class="text-xs font-extrabold text-slate-700">Laporan Amalan Yaumi Mentor / Asisten (Khusus Akses Admin)</p>
+        </div>
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50/80 text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+            <tr>
+              <th class="px-4 py-3.5 text-left">Pekan</th>
+              <th class="px-4 py-3.5 text-left">Nama Mentor</th>
+              <th class="px-4 py-3.5 text-center">Capaian Utama</th>
+              <th class="px-4 py-3.5 text-left">Evaluasi / Topik</th>
+              <th class="px-4 py-3.5 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <% if (mentorLogs.length === 0) { %>
+              <tr><td colspan="5" class="px-4 py-10 text-center text-slate-400">Belum ada laporan Amalan Yaumi dari Mentor.</td></tr>
+            <% } %>
+            <% mentorLogs.forEach((m) => { %>
+              <% const mInit = String(m.nama_lengkap || 'M').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase(); %>
+              <tr class="hover:bg-slate-50/70 transition">
+                <td class="px-4 py-3.5 text-xs font-bold text-slate-800"><%= m.judul_pekan %></td>
+                <td class="px-4 py-3.5">
+                  <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full bg-sky-100 text-sky-800 font-bold text-xs flex items-center justify-center shrink-0">
+                      <%= mInit %>
+                    </div>
+                    <div>
+                      <p class="font-bold text-slate-900"><%= m.nama_lengkap %></p>
+                      <p class="text-[11px] font-mono text-slate-500"><%= m.nim %> &bull; <%= m.jenis_kelamin %></p>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-4 py-3.5 text-center text-xs tabular-nums">
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold">
+                    <span>Sholat: <strong><%= m.sholat_fardhu %>x</strong></span>
+                    <span class="text-slate-300">|</span>
+                    <span class="text-emerald-700">Tilawah: <strong><%= m.tilawah_halaman %> hal</strong></span>
+                  </div>
+                </td>
+                <td class="px-4 py-3.5 text-xs max-w-xs">
+                  <p class="font-semibold text-slate-700 truncate"><%= m.topik_bahasan || '-' %></p>
+                </td>
+                <td class="px-4 py-3.5 text-right">
+                  <button type="button"
+                          @click="openDetailId = (openDetailId === 'm_' + <%= m.log_id %> ? null : 'm_' + <%= m.log_id %>)"
+                          class="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold rounded-xl border border-sky-200/80 transition">
+                    <span x-text="openDetailId === 'm_' + <%= m.log_id %> ? 'Tutup Detail' : 'Lihat Detail'"></span>
+                  </button>
+                </td>
+              </tr>
+              <tr x-show="openDetailId === 'm_' + <%= m.log_id %>" x-cloak class="bg-slate-50/90">
+                <td colspan="5" class="p-4 sm:p-5">
+                  <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+                    <div class="border-b border-slate-100 pb-2.5">
+                      <p class="text-sm font-extrabold text-slate-900">Rincian Mutaba'ah Mentor: <%= m.nama_lengkap %> (<span class="font-mono"><%= m.nim %></span>)</p>
+                      <p class="text-xs text-slate-500 mt-0.5"><%= m.judul_pekan %> &bull; Dikirim pada <%= new Date(m.submitted_at).toLocaleString('id-ID') %></p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                      <% Object.keys(m.detailsByCategory).forEach((catName) => { %>
+                        <div class="border border-slate-200/90 rounded-xl overflow-hidden">
+                          <div class="px-3.5 py-2 bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
+                            <%= catName %>
+                          </div>
+                          <div class="divide-y divide-slate-100">
+                            <% m.detailsByCategory[catName].forEach((item) => { %>
+                              <div class="px-3.5 py-2.5 flex items-center justify-between text-xs">
+                                <span class="text-slate-700 font-medium"><%= item.nama_amalan %></span>
+                                <span class="font-mono font-bold text-slate-900 tabular-nums">
+                                  <%= item.nilai_capaian %> <span class="font-sans font-normal text-slate-400"><%= item.satuan %></span>
+                                </span>
+                              </div>
+                            <% }) %>
+                          </div>
+                        </div>
+                      <% }) %>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <p class="font-bold text-slate-700 mb-1">Topik / Agenda Asistensi:</p>
+                        <p class="text-slate-800"><%= m.topik_bahasan || '-' %></p>
+                      </div>
+                      <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <p class="font-bold text-slate-700 mb-1">Catatan / Evaluasi Mentor:</p>
+                        <p class="text-slate-800"><%= m.kesan_saran || '-' %></p>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+
+    <!-- =================================================================== -->
+    <!-- MODE 2: DOSEN PAI                                                   -->
+    <!-- =================================================================== -->
+    <% if (isDosen) { %>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-x-auto">
+        <div class="px-5 py-3.5 bg-slate-50/80 border-b border-slate-200/80">
+          <p class="text-xs font-extrabold text-slate-700">Laporan Amalan Yaumi Mahasiswa Binaan Mentor PJ (<%= pesertaLogs.length %> Laporan)</p>
+        </div>
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50/80 text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+            <tr>
+              <th class="px-4 py-3.5 text-left">Pekan</th>
+              <th class="px-4 py-3.5 text-left">Mahasiswa</th>
+              <th class="px-4 py-3.5 text-left">Mentor PJ</th>
+              <th class="px-4 py-3.5 text-center">Capaian Utama</th>
+              <th class="px-4 py-3.5 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <% if (pesertaLogs.length === 0) { %>
+              <tr><td colspan="5" class="px-4 py-10 text-center text-slate-400">Belum ada laporan Amalan Yaumi mahasiswa di bawah Mentor PJ Anda.</td></tr>
+            <% } %>
+            <% pesertaLogs.forEach((r) => { %>
+              <tr class="hover:bg-slate-50/70 transition">
+                <td class="px-4 py-3.5 text-xs font-bold text-slate-800"><%= r.judul_pekan %></td>
+                <td class="px-4 py-3.5">
+                  <p class="font-bold text-slate-900"><%= r.nama_lengkap %></p>
+                  <p class="text-[11px] font-mono text-slate-500"><%= r.nim %> &bull; <%= r.kode_fakultas %></p>
+                </td>
+                <td class="px-4 py-3.5 text-xs font-semibold text-slate-800"><%= r.mentor_nama || '-' %></td>
+                <td class="px-4 py-3.5 text-center text-xs tabular-nums">
+                  <span class="font-bold text-slate-800">Sholat: <%= r.sholat_fardhu %>x</span>
+                  <span class="mx-1 text-slate-300">|</span>
+                  <span class="font-bold text-emerald-700">Tilawah: <%= r.tilawah_halaman %> hal</span>
+                </td>
+                <td class="px-4 py-3.5 text-right">
+                  <button type="button"
+                          @click="openDetailId = (openDetailId === <%= r.log_id %> ? null : <%= r.log_id %>)"
+                          class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-xl border border-emerald-200/80 transition">
+                    <span x-text="openDetailId === <%= r.log_id %> ? 'Tutup Detail' : 'Lihat Detail'"></span>
+                  </button>
+                </td>
+              </tr>
+              <tr x-show="openDetailId === <%= r.log_id %>" x-cloak class="bg-slate-50/90">
+                <td colspan="5" class="p-4 sm:p-5">
+                  <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <% Object.keys(r.detailsByCategory).forEach((catName) => { %>
+                        <div class="border border-slate-200 rounded-xl overflow-hidden">
+                          <div class="px-3.5 py-2 bg-slate-900 text-white text-[11px] font-bold uppercase"><%= catName %></div>
+                          <div class="divide-y divide-slate-100">
+                            <% r.detailsByCategory[catName].forEach((item) => { %>
+                              <div class="px-3.5 py-2 flex items-center justify-between text-xs">
+                                <span class="text-slate-700"><%= item.nama_amalan %></span>
+                                <span class="font-mono font-bold text-slate-900"><%= item.nilai_capaian %> <%= item.satuan %></span>
+                              </div>
+                            <% }) %>
+                          </div>
+                        </div>
+                      <% }) %>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+
+    <!-- =================================================================== -->
+    <!-- MODE 3: MENTOR                                                      -->
+    <!-- =================================================================== -->
+    <% if (isMentor) { %>
+      <div class="inline-flex flex-wrap p-1 rounded-2xl bg-slate-200/70 border border-slate-200/80 gap-1">
+        <button type="button" @click="mentorTab = 'binaan'; openDetailId = null"
+                :class="mentorTab === 'binaan' ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                class="px-4 py-2 rounded-xl text-xs transition">
+          Hasil Yaumi Peserta Binaan (<%= pesertaLogs.length %>)
+        </button>
+        <button type="button" @click="mentorTab = 'isi_mentor'; openDetailId = null"
+                :class="mentorTab === 'isi_mentor' ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                class="px-4 py-2 rounded-xl text-xs transition">
+          Isi Amalan Yaumi Mentor (Ke Admin)
+        </button>
+      </div>
+
+      <!-- MENTOR TAB 1: HASIL YAUMI PESERTA BINAAN -->
+      <div x-show="mentorTab === 'binaan'" class="space-y-4">
+        <form method="GET" action="/yaumi" class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <input type="hidden" name="tab" value="binaan" />
+          <input type="text" name="search" value="<%= filters.search %>" placeholder="Cari NIM / nama binaan..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          <select name="sesi_id" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+            <option value="">Semua Pekan</option>
+            <% sesiList.forEach((s) => { %>
+              <option value="<%= s.id %>" <%= String(filters.sesi_id) === String(s.id) ? 'selected' : '' %>><%= s.judul_pekan %></option>
+            <% }) %>
+          </select>
+          <select name="kelompok_id" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+            <option value="">Semua Kelompok Binaan</option>
+            <% kelompokOptions.forEach((k) => { %>
+              <option value="<%= k.id %>" <%= String(filters.kelompok_id) === String(k.id) ? 'selected' : '' %>><%= k.nama_kelompok %></option>
+            <% }) %>
+          </select>
+          <button type="submit" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition">Terapkan Filter</button>
+        </form>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50/80 text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+              <tr>
+                <th class="px-4 py-3.5 text-left">Pekan</th>
+                <th class="px-4 py-3.5 text-left">Mahasiswa Binaan</th>
+                <th class="px-4 py-3.5 text-center">Capaian Utama</th>
+                <th class="px-4 py-3.5 text-left">Topik Bahasan</th>
+                <th class="px-4 py-3.5 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <% if (pesertaLogs.length === 0) { %>
+                <tr><td colspan="5" class="px-4 py-10 text-center text-slate-400">Belum ada laporan Amalan Yaumi dari mahasiswa binaan Anda.</td></tr>
+              <% } %>
+              <% pesertaLogs.forEach((r) => { %>
+                <% const initials = String(r.nama_lengkap || 'M').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase(); %>
+                <tr class="hover:bg-slate-50/70 transition">
+                  <td class="px-4 py-3.5 text-xs font-bold text-slate-800 whitespace-nowrap"><%= r.judul_pekan %></td>
+                  <td class="px-4 py-3.5">
+                    <div class="flex items-center gap-3">
+                      <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center shrink-0">
+                        <%= initials %>
+                      </div>
+                      <div>
+                        <p class="font-bold text-slate-900 leading-snug"><%= r.nama_lengkap %></p>
+                        <p class="text-[11px] font-mono text-slate-500"><%= r.nim %> &bull; <%= r.nama_kelompok || '-' %></p>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-4 py-3.5 text-center text-xs tabular-nums">
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold">
+                      <span>Sholat: <strong><%= r.sholat_fardhu %>x</strong></span>
+                      <span class="text-slate-300">|</span>
+                      <span class="text-emerald-700">Tilawah: <strong><%= r.tilawah_halaman %> hal</strong></span>
+                    </div>
+                    <span class="block text-[10px] text-slate-400 mt-1"><%= r.totalFilled %>/<%= r.totalItems %> indikator terisi</span>
+                  </td>
+                  <td class="px-4 py-3.5 text-xs max-w-xs">
+                    <p class="font-semibold text-slate-700 truncate"><%= r.topik_bahasan || '-' %></p>
+                  </td>
+                  <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                    <button type="button"
+                            @click="openDetailId = (openDetailId === <%= r.log_id %> ? null : <%= r.log_id %>)"
+                            class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-xl border border-emerald-200/80 transition">
+                      <span x-text="openDetailId === <%= r.log_id %> ? 'Tutup Detail' : 'Lihat Detail'"></span>
+                    </button>
+                  </td>
+                </tr>
+                <tr x-show="openDetailId === <%= r.log_id %>" x-cloak class="bg-slate-50/90">
+                  <td colspan="5" class="p-4 sm:p-5">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4 shadow-2xs">
+                      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                        <div>
+                          <p class="text-sm font-extrabold text-slate-900">Rincian Mutaba'ah: <%= r.nama_lengkap %> (<span class="font-mono"><%= r.nim %></span>)</p>
+                          <p class="text-xs text-slate-500 mt-0.5"><%= r.judul_pekan %> &bull; Dikirim pada <%= new Date(r.submitted_at).toLocaleString('id-ID') %></p>
+                        </div>
+                        <span class="px-3 py-1 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">
+                          <%= r.nama_kelompok || '-' %>
+                        </span>
+                      </div>
+
+                      <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                        <% Object.keys(r.detailsByCategory).forEach((catName) => { %>
+                          <div class="border border-slate-200/90 rounded-xl overflow-hidden">
+                            <div class="px-3.5 py-2 bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
+                              <%= catName %>
+                            </div>
+                            <div class="divide-y divide-slate-100">
+                              <% r.detailsByCategory[catName].forEach((item) => { %>
+                                <div class="px-3.5 py-2.5 flex items-center justify-between text-xs">
+                                  <span class="text-slate-700 font-medium"><%= item.nama_amalan %></span>
+                                  <span class="font-mono font-bold text-slate-900 tabular-nums">
+                                    <%= item.nilai_capaian %> <span class="font-sans font-normal text-slate-400"><%= item.satuan %></span>
+                                  </span>
+                                </div>
+                              <% }) %>
+                            </div>
+                          </div>
+                        <% }) %>
+                      </div>
+
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                          <p class="font-bold text-slate-700 mb-1">Topik Bahasan Asistensi:</p>
+                          <p class="text-slate-800"><%= r.topik_bahasan || '-' %></p>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                          <p class="font-bold text-slate-700 mb-1">Kesan, Saran, atau Usulan:</p>
+                          <p class="text-slate-800"><%= r.kesan_saran || '-' %></p>
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- MENTOR TAB 2: FORM PENGISIAN AMALAN YAUMI MENTOR -->
+      <div x-show="mentorTab === 'isi_mentor'" x-cloak class="space-y-4">
+        <% const mentorSesiList = sesiList.filter((s) => s.target_responden === 'semua' || s.target_responden === 'mentor'); %>
+        <% if (mentorSesiList.length === 0) { %>
+          <div class="bg-white rounded-2xl border border-slate-200/90 p-8 text-center text-sm text-slate-500">
+            Belum ada jadwal Amalan Yaumi untuk Mentor yang diterbitkan oleh Admin.
+          </div>
+        <% } else { %>
+          <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Pekan Amalan Yaumi</label>
+              <select onchange="window.location.href='/yaumi?tab=isi_mentor&sesi_id=' + this.value"
+                      class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-900">
+                <% mentorSesiList.forEach((s) => { %>
+                  <option value="<%= s.id %>" <%= selectedSesi && Number(selectedSesi.id) === Number(s.id) ? 'selected' : '' %>>
+                    <%= s.judul_pekan %> (<%= s.status_publikasi === 'published' ? 'Aktif' : 'Ditutup' %>)
+                  </option>
+                <% }) %>
+              </select>
+            </div>
+
+            <% if (selectedSesi && (selectedSesi.target_responden === 'semua' || selectedSesi.target_responden === 'mentor')) { %>
+              <div class="text-xs sm:text-right space-y-1">
+                <p class="font-mono text-slate-500">Periode: <strong><%= selectedSesi.tanggal_mulai %></strong> s.d. <strong><%= selectedSesi.tanggal_selesai %></strong></p>
+                <% if (existingForm.header) { %>
+                  <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
+                    Sudah Dilaporkan (<%= new Date(existingForm.header.submitted_at).toLocaleString('id-ID') %>)
+                  </span>
+                <% } else { %>
+                  <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold">
+                    Belum Mengisi Pekan Ini
+                  </span>
+                <% } %>
+              </div>
+            <% } %>
+          </div>
+
+          <% if (selectedSesi && (selectedSesi.target_responden === 'semua' || selectedSesi.target_responden === 'mentor')) { %>
+            <% const isMentorFormClosed = selectedSesi.status_publikasi !== 'published'; %>
+
+            <% if (selectedSesi.catatan_admin) { %>
+              <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 text-xs text-sky-900">
+                <strong>Catatan Admin:</strong> <%= selectedSesi.catatan_admin %>
+              </div>
+            <% } %>
+
+            <% if (isMentorFormClosed) { %>
+              <div class="bg-slate-100 border border-slate-300 rounded-2xl p-4 text-xs font-semibold text-slate-700">
+                Sesi pengisian untuk pekan ini telah ditutup oleh Admin. Data ditampilkan dalam mode baca saja.
+              </div>
+            <% } %>
+
+            <form action="/yaumi/submit" method="POST" class="space-y-5">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+              <input type="hidden" name="sesi_id" value="<%= selectedSesi.id %>" />
+
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <% Object.keys(sesiIndikatorGrouped).forEach((grup) => { %>
+                  <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col">
+                    <div class="px-4 py-3 bg-slate-900 text-white text-xs font-extrabold uppercase tracking-wider">
+                      <%= grup %>
+                    </div>
+                    <div class="p-4 space-y-3 divide-y divide-slate-100">
+                      <% sesiIndikatorGrouped[grup].forEach((ind, idx) => { %>
+                        <% const savedVal = existingForm.detailMap[ind.id] ? existingForm.detailMap[ind.id].nilai_capaian : ''; %>
+                        <div class="<%= idx > 0 ? 'pt-3' : '' %> flex items-center justify-between gap-3">
+                          <div class="min-w-0">
+                            <p class="text-xs font-bold text-slate-800"><%= ind.nama_amalan %></p>
+                            <p class="text-[11px] text-slate-400">Target: <%= ind.target_pekanan %> <%= ind.satuan %></p>
+                          </div>
+                          <div class="flex items-center gap-1.5 shrink-0">
+                            <input type="number"
+                                   name="nilai[<%= ind.id %>]"
+                                   value="<%= savedVal %>"
+                                   min="0"
+                                   placeholder="0"
+                                   <%= isMentorFormClosed ? 'disabled' : '' %>
+                                   class="w-20 px-2.5 py-1.5 rounded-xl border border-slate-300 text-right font-mono text-sm font-bold text-slate-900 disabled:bg-slate-100" />
+                            <span class="text-[11px] text-slate-500 w-10"><%= ind.satuan %></span>
+                          </div>
+                        </div>
+                      <% }) %>
+                    </div>
+                  </div>
+                <% }) %>
+              </div>
+
+              <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1.5">Topik / Agenda Asistensi Pekan Ini</label>
+                  <input type="text"
+                         name="topik_bahasan"
+                         maxlength="255"
+                         value="<%= existingForm.header ? (existingForm.header.topik_bahasan || '') : '' %>"
+                         placeholder="Contoh: Tadabbur QS. Al-Mulk & evaluasi sholat berjamaah"
+                         <%= isMentorFormClosed ? 'disabled' : '' %>
+                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm disabled:bg-slate-100" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1.5">Catatan / Evaluasi Mentor untuk Admin</label>
+                  <input type="text"
+                         name="kesan_saran"
+                         value="<%= existingForm.header ? (existingForm.header.kesan_saran || '') : '' %>"
+                         placeholder="Kendala kelompok, kehadiran binaan, atau masukan..."
+                         <%= isMentorFormClosed ? 'disabled' : '' %>
+                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm disabled:bg-slate-100" />
+                </div>
+              </div>
+
+              <% if (!isMentorFormClosed) { %>
+                <div class="flex justify-end">
+                  <button type="submit"
+                          class="px-6 py-3 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold rounded-xl shadow-2xs transition">
+                    <%= existingForm.header ? 'Perbarui Laporan Yaumi Mentor' : 'Kirim Laporan Yaumi Mentor' %>
+                  </button>
+                </div>
+              <% } %>
+            </form>
+          <% } else { %>
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-xs text-amber-900 flex items-center justify-between gap-3">
+              <span>Sesi yang dipilih bukan ditujukan untuk Mentor. Silakan pilih pekan yang tersedia untuk Mentor.</span>
+              <a href="/yaumi?tab=isi_mentor&sesi_id=<%= mentorSesiList[mentorSesiList.length - 1].id %>"
+                 class="px-3.5 py-2 bg-amber-800 text-white font-bold rounded-xl shrink-0">
+                Buka Pekan Mentor
+              </a>
+            </div>
+          <% } %>
+        <% } %>
+      </div>
+    <% } %>
+
+    <!-- =================================================================== -->
+    <!-- MODE 4: MAHASISWA PESERTA                                           -->
+    <!-- =================================================================== -->
+    <% if (isPeserta) { %>
+      <% const pesertaSesiList = sesiList.filter((s) => s.target_responden === 'semua' || s.target_responden === 'peserta'); %>
+      <% if (pesertaSesiList.length === 0) { %>
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-8 text-center text-sm text-slate-500">
+          Belum ada jadwal Amalan Yaumi pekanan yang diterbitkan oleh Admin AAI saat ini.
+        </div>
+      <% } else { %>
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Pekan Amalan Yaumi</label>
+            <select onchange="window.location.href='/yaumi?sesi_id=' + this.value"
+                    class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-900">
+              <% pesertaSesiList.forEach((s) => { %>
+                <option value="<%= s.id %>" <%= selectedSesi && Number(selectedSesi.id) === Number(s.id) ? 'selected' : '' %>>
+                  <%= s.judul_pekan %> (<%= s.status_publikasi === 'published' ? 'Aktif' : 'Ditutup' %>)
+                </option>
+              <% }) %>
+            </select>
+          </div>
+
+          <% if (selectedSesi && (selectedSesi.target_responden === 'semua' || selectedSesi.target_responden === 'peserta')) { %>
+            <div class="text-xs sm:text-right space-y-1">
+              <p class="font-mono text-slate-500">Batas Isi: <strong><%= selectedSesi.tanggal_mulai %></strong> s.d. <strong><%= selectedSesi.tanggal_selesai %></strong></p>
+              <% if (existingForm.header) { %>
+                <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
+                  Sudah Terkirim (<%= new Date(existingForm.header.submitted_at).toLocaleString('id-ID') %>)
+                </span>
+              <% } else { %>
+                <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold">
+                  Belum Mengisi Pekan Ini
+                </span>
+              <% } %>
+            </div>
+          <% } %>
+        </div>
+
+        <% if (selectedSesi && (selectedSesi.target_responden === 'semua' || selectedSesi.target_responden === 'peserta')) { %>
+          <% const isPesertaFormClosed = selectedSesi.status_publikasi !== 'published'; %>
+
+          <% if (selectedSesi.catatan_admin) { %>
+            <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 text-xs text-sky-900">
+              <strong>Instruksi Admin:</strong> <%= selectedSesi.catatan_admin %>
+            </div>
+          <% } %>
+
+          <% if (isPesertaFormClosed) { %>
+            <div class="bg-slate-100 border border-slate-300 rounded-2xl p-4 text-xs font-semibold text-slate-700">
+              Sesi pengisian Amalan Yaumi pekan ini telah ditutup. Anda hanya dapat melihat riwayat capaian yang tersimpan.
+            </div>
+          <% } %>
+
+          <form action="/yaumi/submit" method="POST" class="space-y-5">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+            <input type="hidden" name="sesi_id" value="<%= selectedSesi.id %>" />
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <% Object.keys(sesiIndikatorGrouped).forEach((grup) => { %>
+                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col">
+                  <div class="px-4 py-3 bg-slate-900 text-white text-xs font-extrabold uppercase tracking-wider">
+                    <%= grup %>
+                  </div>
+                  <div class="p-4 space-y-3 divide-y divide-slate-100">
+                    <% sesiIndikatorGrouped[grup].forEach((ind, idx) => { %>
+                      <% const savedVal = existingForm.detailMap[ind.id] ? existingForm.detailMap[ind.id].nilai_capaian : ''; %>
+                      <div class="<%= idx > 0 ? 'pt-3' : '' %> flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                          <p class="text-xs font-bold text-slate-800"><%= ind.nama_amalan %></p>
+                          <p class="text-[11px] text-slate-400">Target: <%= ind.target_pekanan %> <%= ind.satuan %></p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          <input type="number"
+                                 name="nilai[<%= ind.id %>]"
+                                 value="<%= savedVal %>"
+                                 min="0"
+                                 placeholder="0"
+                                 <%= isPesertaFormClosed ? 'disabled' : '' %>
+                                 class="w-20 px-2.5 py-1.5 rounded-xl border border-slate-300 text-right font-mono text-sm font-bold text-slate-900 disabled:bg-slate-100" />
+                          <span class="text-[11px] text-slate-500 w-10"><%= ind.satuan %></span>
+                        </div>
+                      </div>
+                    <% }) %>
+                  </div>
+                </div>
+              <% }) %>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Topik Bahasan Mentoring Pekan Ini</label>
+                <input type="text"
+                       name="topik_bahasan"
+                       maxlength="255"
+                       value="<%= existingForm.header ? (existingForm.header.topik_bahasan || '') : '' %>"
+                       placeholder="Contoh: Aqidah Islamiyah / Adab Menuntut Ilmu"
+                       <%= isPesertaFormClosed ? 'disabled' : '' %>
+                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm disabled:bg-slate-100" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Kesan, Saran, atau Usulan</label>
+                <input type="text"
+                       name="kesan_saran"
+                       value="<%= existingForm.header ? (existingForm.header.kesan_saran || '') : '' %>"
+                       placeholder="Tulis kesan mentoring atau masukan untuk kegiatan..."
+                       <%= isPesertaFormClosed ? 'disabled' : '' %>
+                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm disabled:bg-slate-100" />
+              </div>
+            </div>
+
+            <% if (!isPesertaFormClosed) { %>
+              <div class="flex justify-end">
+                <button type="submit"
+                        class="px-6 py-3 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold rounded-xl shadow-2xs transition">
+                  <%= existingForm.header ? 'Perbarui Laporan Amalan Yaumi' : 'Kirim Laporan Amalan Yaumi' %>
+                </button>
+              </div>
+            <% } %>
+          </form>
+        <% } else { %>
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-xs text-amber-900 flex items-center justify-between gap-3">
+            <span>Sesi yang terpilih bukan untuk Mahasiswa Peserta. Silakan buka pekan terbaru untuk Peserta.</span>
+            <a href="/yaumi?sesi_id=<%= pesertaSesiList[pesertaSesiList.length - 1].id %>"
+               class="px-3.5 py-2 bg-amber-800 text-white font-bold rounded-xl shrink-0">
+              Buka Pekan Peserta
+            </a>
+          </div>
+        <% } %>
+      <% } %>
+    <% } %>
+
+  <% } %>
+</div>

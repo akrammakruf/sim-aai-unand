@@ -1,0 +1,108 @@
+<div class="space-y-6">
+  <!-- Header Card & Sub-Navigasi Akademik -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Master Data Fakultas &amp; Program Studi</h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1">
+        Referensi resmi fakultas dan program studi Universitas Andalas untuk registrasi dan impor peserta.
+      </p>
+    </div>
+
+    <div class="inline-flex rounded-2xl bg-slate-200/70 border border-slate-200/80 p-1 text-xs shrink-0">
+      <a href="/akademik/periode" class="px-4 py-2 rounded-xl text-slate-600 hover:text-slate-900 font-medium transition">
+        Periode Akademik
+      </a>
+      <a href="/akademik/fakultas-prodi" class="px-4 py-2 rounded-xl bg-white text-slate-900 font-bold shadow-2xs">
+        Fakultas &amp; Prodi
+      </a>
+    </div>
+  </div>
+
+  <!-- Dua Kolom Form Tambah -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs">
+      <h2 class="text-sm font-extrabold text-slate-900 mb-4">Tambah Fakultas Baru</h2>
+      <form action="/akademik/fakultas" method="POST" class="space-y-4">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Kode *</label>
+            <input type="text" name="kode_fakultas" placeholder="FH" maxlength="15" required
+                   class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+          </div>
+          <div class="col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Nama Fakultas *</label>
+            <input type="text" name="nama_fakultas" placeholder="Fakultas Hukum" required
+                   class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+          </div>
+        </div>
+        <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>Simpan Fakultas</span>
+        </button>
+      </form>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs">
+      <h2 class="text-sm font-extrabold text-slate-900 mb-4">Tambah Program Studi Baru</h2>
+      <form action="/akademik/prodi" method="POST" class="space-y-4">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Fakultas Induk *</label>
+            <select name="fakultas_id" required
+                    class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600">
+              <option value="">-- Pilih Fakultas --</option>
+              <% fakultas.forEach((f) => { %>
+                <option value="<%= f.id %>"><%= f.kode_fakultas %> - <%= f.nama_fakultas %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Nama Program Studi *</label>
+            <input type="text" name="nama_prodi" placeholder="Ilmu Hukum" required
+                   class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+          </div>
+        </div>
+        <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>Simpan Program Studi</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Tabel Master Fakultas & Prodi -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50/80 text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+          <tr>
+            <th class="px-4 py-3.5 text-left">ID Prodi</th>
+            <th class="px-4 py-3.5 text-left">Kode Fakultas</th>
+            <th class="px-4 py-3.5 text-left">Nama Fakultas</th>
+            <th class="px-4 py-3.5 text-left">Nama Program Studi</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <% prodi.forEach((item) => { %>
+            <tr class="hover:bg-slate-50/70 transition">
+              <td class="px-4 py-3 font-mono text-xs text-slate-500 tabular-nums">#<%= item.id %></td>
+              <td class="px-4 py-3">
+                <span class="px-2 py-0.5 rounded-md font-mono text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
+                  <%= item.kode_fakultas %>
+                </span>
+              </td>
+              <td class="px-4 py-3 text-slate-700 font-medium"><%= item.nama_fakultas %></td>
+              <td class="px-4 py-3 font-bold text-slate-900"><%= item.nama_prodi %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

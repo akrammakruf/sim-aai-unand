@@ -1,0 +1,135 @@
+<div class="space-y-6">
+  <!-- Header Card & Sub-Navigasi Akademik -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Manajemen Periode Akademik &amp; Retensi Data</h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1">
+        Mengatur siklus semester berjalan, deaktivasi akun peserta lama, serta <em>Cold Archiving</em> data historis.
+      </p>
+    </div>
+
+    <div class="inline-flex rounded-2xl bg-slate-200/70 border border-slate-200/80 p-1 text-xs shrink-0">
+      <a href="/akademik/periode" class="px-4 py-2 rounded-xl bg-white text-slate-900 font-bold shadow-2xs">
+        Periode Akademik
+      </a>
+      <a href="/akademik/fakultas-prodi" class="px-4 py-2 rounded-xl text-slate-600 hover:text-slate-900 font-medium transition">
+        Fakultas &amp; Prodi
+      </a>
+    </div>
+  </div>
+
+  <!-- Form Tambah Periode Baru -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs">
+    <h2 class="text-sm font-extrabold text-slate-900 mb-4">Tambah Periode Akademik Baru</h2>
+    <form action="/akademik/periode" method="POST" class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">Tahun Ajaran *</label>
+        <input type="text" name="tahun_ajaran" placeholder="Contoh: 2026/2027" pattern="\d{4}/\d{4}" required
+               class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">Semester *</label>
+        <select name="semester" required
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600">
+          <option value="Ganjil">Ganjil</option>
+          <option value="Genap">Genap</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">Batas Toleransi Laporan (Hari) *</label>
+        <input type="number" name="batas_hari_laporan" value="3" min="1" max="14" required
+               class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+      </div>
+
+      <button type="submit"
+              class="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        <span>Buat Periode</span>
+      </button>
+    </form>
+  </div>
+
+  <!-- Daftar Periode & Kontrol Siklus Hidup Data -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50/80 text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+          <tr>
+            <th class="px-4 py-3.5 text-left">Periode Akademik</th>
+            <th class="px-4 py-3.5 text-center">Status</th>
+            <th class="px-4 py-3.5 text-center">Batas Laporan</th>
+            <th class="px-4 py-3.5 text-center">Peserta / Kelompok</th>
+            <th class="px-4 py-3.5 text-center">Baris Absensi Aktif</th>
+            <th class="px-4 py-3.5 text-right">Aksi Siklus Hidup</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <% periodeList.forEach((p) => { %>
+            <tr class="hover:bg-slate-50/70 transition">
+              <td class="px-4 py-3.5">
+                <p class="font-extrabold text-slate-900 tabular-nums"><%= p.tahun_ajaran %> &mdash; Semester <%= p.semester %></p>
+                <p class="text-xs text-slate-400 mt-0.5 tabular-nums">Usia data: <%= p.usia_bulan %> bulan</p>
+              </td>
+              <td class="px-4 py-3.5 text-center">
+                <% if (p.status === 'aktif') { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">AKTIF</span>
+                <% } else if (p.status === 'persiapan') { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-800 border border-sky-200">PERSIAPAN</span>
+                <% } else if (p.status === 'selesai') { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">SELESAI</span>
+                <% } else { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">ARSIP DINGIN</span>
+                <% } %>
+              </td>
+              <td class="px-4 py-3.5 text-center text-slate-600 font-mono text-xs"><%= p.batas_hari_laporan %> hari</td>
+              <td class="px-4 py-3.5 text-center text-slate-700 text-xs tabular-nums">
+                <span class="font-bold text-slate-900"><%= p.total_peserta %></span> Peserta &bull;
+                <span class="font-bold text-slate-900"><%= p.total_kelompok %></span> Kelompok
+              </td>
+              <td class="px-4 py-3.5 text-center font-mono text-xs text-slate-600 tabular-nums">
+                <%= p.total_absensi_aktif %> baris
+              </td>
+              <td class="px-4 py-3.5 text-right whitespace-nowrap space-x-1.5">
+                <% if (p.status === 'persiapan' || p.status === 'selesai') { %>
+                  <form action="/akademik/periode/<%= p.id %>/activate" method="POST" class="inline"
+                        onsubmit="return confirm('Aktifkan periode ini? Periode aktif sebelumnya akan ditutup dan akun peserta lama otomatis dinonaktifkan.')">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                    <button type="submit" class="px-3 py-1.5 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl transition">
+                      Aktifkan
+                    </button>
+                  </form>
+                <% } %>
+
+                <% if (p.status === 'aktif') { %>
+                  <form action="/akademik/periode/<%= p.id %>/close" method="POST" class="inline"
+                        onsubmit="return confirm('Tutup periode berjalan? Akun login mahasiswa peserta periode ini akan otomatis dinonaktifkan.')">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                    <button type="submit" class="px-3 py-1.5 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-xl transition">
+                      Selesaikan Periode
+                    </button>
+                  </form>
+                <% } %>
+
+                <% if (p.status === 'selesai' && can('periode.archive')) { %>
+                  <form action="/akademik/periode/<%= p.id %>/archive" method="POST" class="inline"
+                        onsubmit="return confirm('Jalankan Cold Archiving? Data absensi rinci periode ini & log > 2 tahun akan dipindahkan ke tabel arsip terpisah agar database utama tetap ringan.')">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                    <button type="submit" class="px-3 py-1.5 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-xl transition">
+                      Arsipkan Periode
+                    </button>
+                  </form>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

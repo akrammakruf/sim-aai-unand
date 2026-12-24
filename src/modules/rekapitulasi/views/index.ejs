@@ -1,0 +1,289 @@
+<div class="space-y-6" x-data="{ activeTab: '<%= filters.tab %>', showAutoModal: false }">
+  <!-- Header Card & Tombol Ekspor CSV -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Rekapitulasi Kehadiran, Kinerja &amp; Kelulusan</h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1">
+        Akumulasi presensi peserta, evaluasi kelulusan akhir periode, dan ekspor laporan CSV terproteksi <em>Formula Injection</em>.
+      </p>
+    </div>
+
+    <% if (activePeriode) { %>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <% if (canManageKelulusan) { %>
+          <button type="button" @click="showAutoModal = !showAutoModal"
+                  class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+            Evaluasi Kelulusan Otomatis
+          </button>
+        <% } %>
+
+        <a href="/rekapitulasi/export/csv?type=peserta&kelompok_id=<%= encodeURIComponent(filters.kelompok_id) %>&fakultas_id=<%= encodeURIComponent(filters.fakultas_id) %>&status_kelulusan=<%= encodeURIComponent(filters.status_kelulusan) %>&search=<%= encodeURIComponent(filters.search) %>"
+           class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Ekspor CSV Peserta</span>
+        </a>
+
+        <% if (!scope.pesertaIdFilter) { %>
+          <a href="/rekapitulasi/export/csv?type=kelompok"
+             class="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold rounded-xl transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Ekspor CSV Kelompok</span>
+          </a>
+        <% } %>
+      </div>
+    <% } %>
+  </div>
+
+  <!-- Kartu Ringkasan Statistik -->
+  <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 tabular-nums">
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-slate-500">Peserta Terverifikasi</p>
+      <p class="text-3xl font-extrabold text-slate-900 mt-2"><%= summary.totalPeserta %></p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-sky-700">Rata-rata Kehadiran</p>
+      <p class="text-3xl font-extrabold text-sky-700 mt-2"><%= summary.rataKehadiran %>%</p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-emerald-700">Lulus Asistensi</p>
+      <p class="text-3xl font-extrabold text-emerald-700 mt-2"><%= summary.lulus %></p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-amber-700">Sedang Berjalan</p>
+      <p class="text-3xl font-extrabold text-amber-600 mt-2"><%= summary.berjalan %></p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-rose-700">Tidak Lulus</p>
+      <p class="text-3xl font-extrabold text-rose-600 mt-2"><%= summary.tidakLulus %></p>
+    </div>
+  </div>
+
+  <!-- Panel Evaluasi Kelulusan Otomatis (Pengurus) -->
+  <% if (canManageKelulusan && activePeriode) { %>
+    <div x-show="showAutoModal" x-cloak x-transition
+         class="bg-white rounded-2xl border border-slate-300 p-6 shadow-2xs">
+      <h2 class="text-sm font-extrabold text-slate-900">Penetapan Kelulusan Otomatis Berdasarkan Ambang Kehadiran</h2>
+      <p class="text-xs text-slate-500 mt-1 mb-4 leading-relaxed">
+        Sistem akan memeriksa persentase kehadiran seluruh peserta terverifikasi pada periode aktif dan menetapkan status <strong>LULUS</strong> atau <strong>TIDAK LULUS</strong> secara massal.
+      </p>
+      <form action="/rekapitulasi/kelulusan/auto" method="POST" class="flex flex-wrap items-end gap-3">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Ambang Minimal Kehadiran (%)</label>
+          <input type="number" name="min_persentase" value="75" min="1" max="100" step="1" required
+                 class="w-36 px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+        </div>
+        <button type="submit"
+                onclick="return confirm('Tetapkan status kelulusan seluruh peserta berdasarkan ambang persentase ini?')"
+                class="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+          Proses &amp; Simpan Kelulusan
+        </button>
+        <button type="button" @click="showAutoModal = false"
+                class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+          Tutup
+        </button>
+      </form>
+    </div>
+  <% } %>
+
+  <!-- Navigasi Tab -->
+  <div class="inline-flex rounded-2xl bg-slate-200/70 border border-slate-200/80 p-1 text-xs">
+    <button type="button" @click="activeTab = 'peserta'"
+            :class="activeTab === 'peserta' ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'"
+            class="px-4 py-2 rounded-xl transition tabular-nums">
+      Rekapitulasi Peserta (<%= pesertaList.length %>)
+    </button>
+
+    <% if (!scope.pesertaIdFilter) { %>
+      <button type="button" @click="activeTab = 'kelompok'"
+              :class="activeTab === 'kelompok' ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'"
+              class="px-4 py-2 rounded-xl transition tabular-nums">
+        Kinerja Kelompok &amp; Mentor (<%= kelompokList.length %>)
+      </button>
+    <% } %>
+  </div>
+
+  <!-- TAB 1: REKAPITULASI PESERTA -->
+  <div x-show="activeTab === 'peserta'" class="space-y-4">
+    <% if (!scope.pesertaIdFilter) { %>
+      <form method="GET" action="/rekapitulasi" class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs grid grid-cols-1 sm:grid-cols-5 gap-3">
+        <input type="hidden" name="tab" value="peserta" />
+        <input type="text" name="search" value="<%= filters.search %>" placeholder="Cari NIM atau nama..."
+               class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+
+        <select name="kelompok_id" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+          <option value="">Semua Kelompok</option>
+          <% filterOptions.kelompokList.forEach((k) => { %>
+            <option value="<%= k.id %>" <%= String(filters.kelompok_id) === String(k.id) ? 'selected' : '' %>><%= k.nama_kelompok %></option>
+          <% }) %>
+        </select>
+
+        <select name="fakultas_id" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+          <option value="">Semua Fakultas</option>
+          <% filterOptions.fakultasList.forEach((f) => { %>
+            <option value="<%= f.id %>" <%= String(filters.fakultas_id) === String(f.id) ? 'selected' : '' %>><%= f.kode_fakultas %> - <%= f.nama_fakultas %></option>
+          <% }) %>
+        </select>
+
+        <select name="status_kelulusan" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+          <option value="">Semua Kelulusan</option>
+          <option value="berjalan" <%= filters.status_kelulusan === 'berjalan' ? 'selected' : '' %>>Berjalan</option>
+          <option value="lulus" <%= filters.status_kelulusan === 'lulus' ? 'selected' : '' %>>Lulus</option>
+          <option value="tidak_lulus" <%= filters.status_kelulusan === 'tidak_lulus' ? 'selected' : '' %>>Tidak Lulus</option>
+        </select>
+
+        <div class="flex gap-2">
+          <button type="submit" class="flex-1 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition">
+            Filter
+          </button>
+          <a href="/rekapitulasi" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl flex items-center transition">
+            Reset
+          </a>
+        </div>
+      </form>
+    <% } %>
+
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50/80 text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+            <tr>
+              <th class="px-4 py-3.5 text-left">Mahasiswa</th>
+              <th class="px-4 py-3.5 text-left">Kelompok &amp; Mentor</th>
+              <th class="px-4 py-3.5 text-center">Sesi</th>
+              <th class="px-4 py-3.5 text-center">H / I / S / A</th>
+              <th class="px-4 py-3.5 text-center">Kehadiran</th>
+              <th class="px-4 py-3.5 text-center">Status Kelulusan</th>
+              <% if (canManageKelulusan) { %>
+                <th class="px-4 py-3.5 text-right">Ubah Kelulusan</th>
+              <% } %>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <% if (pesertaList.length === 0) { %>
+              <tr>
+                <td colspan="<%= canManageKelulusan ? 7 : 6 %>" class="px-4 py-10 text-center text-slate-400">
+                  Belum ada data rekapitulasi peserta pada periode aktif.
+                </td>
+              </tr>
+            <% } %>
+
+            <% pesertaList.forEach((p) => { %>
+              <tr class="hover:bg-slate-50/70 transition">
+                <td class="px-4 py-3.5">
+                  <p class="font-bold text-slate-900"><%= p.nama_lengkap %></p>
+                  <p class="text-[11px] font-mono text-slate-500"><%= p.nim %> &bull; <span class="font-sans"><%= p.kode_fakultas %> (<%= p.nama_prodi %>)</span></p>
+                </td>
+                <td class="px-4 py-3.5 text-xs">
+                  <p class="font-bold text-slate-800"><%= p.nama_kelompok || 'Belum Ditempatkan' %></p>
+                  <p class="text-slate-500"><%= p.mentor_nama || '-' %></p>
+                </td>
+                <td class="px-4 py-3.5 text-center font-bold font-mono text-slate-700 tabular-nums">
+                  <%= p.total_pertemuan %>
+                </td>
+                <td class="px-4 py-3.5 text-center text-xs font-mono tabular-nums">
+                  <span class="text-emerald-700 font-bold"><%= p.total_hadir %></span> /
+                  <span class="text-sky-700"><%= p.total_izin %></span> /
+                  <span class="text-amber-600"><%= p.total_sakit %></span> /
+                  <span class="text-rose-600 font-bold"><%= p.total_alpa %></span>
+                </td>
+                <td class="px-4 py-3.5 text-center tabular-nums">
+                  <span class="px-2.5 py-0.5 rounded-lg font-mono text-xs font-bold border <%= p.persentase_hadir >= 75 ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80' : 'bg-amber-50 text-amber-800 border-amber-200/80' %>">
+                    <%= p.persentase_hadir %>%
+                  </span>
+                </td>
+                <td class="px-4 py-3.5 text-center">
+                  <% if (p.status_kelulusan === 'lulus') { %>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">LULUS</span>
+                  <% } else if (p.status_kelulusan === 'tidak_lulus') { %>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-800 border border-rose-200">TIDAK LULUS</span>
+                  <% } else { %>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">BERJALAN</span>
+                  <% } %>
+                </td>
+                <% if (canManageKelulusan) { %>
+                  <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                    <form action="/rekapitulasi/kelulusan/<%= p.pendaftaran_id %>" method="POST" class="inline-flex items-center gap-1.5">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                      <select name="status_kelulusan" class="px-2 py-1 rounded-xl border border-slate-300 text-xs font-semibold">
+                        <option value="berjalan" <%= p.status_kelulusan === 'berjalan' ? 'selected' : '' %>>Berjalan</option>
+                        <option value="lulus" <%= p.status_kelulusan === 'lulus' ? 'selected' : '' %>>Lulus</option>
+                        <option value="tidak_lulus" <%= p.status_kelulusan === 'tidak_lulus' ? 'selected' : '' %>>Tidak Lulus</option>
+                      </select>
+                      <button type="submit" class="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition">
+                        Simpan
+                      </button>
+                    </form>
+                  </td>
+                <% } %>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: REKAPITULASI KELOMPOK & MENTOR -->
+  <% if (!scope.pesertaIdFilter) { %>
+    <div x-show="activeTab === 'kelompok'" x-cloak class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50/80 text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+            <tr>
+              <th class="px-4 py-3.5 text-left">Kelompok</th>
+              <th class="px-4 py-3.5 text-left">Mentor Pendamping</th>
+              <th class="px-4 py-3.5 text-center">Anggota</th>
+              <th class="px-4 py-3.5 text-center">Sesi Terlaksana</th>
+              <th class="px-4 py-3.5 text-center">Laporan Disetujui</th>
+              <th class="px-4 py-3.5 text-center">Rata-rata Kehadiran</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <% if (kelompokList.length === 0) { %>
+              <tr>
+                <td colspan="6" class="px-4 py-10 text-center text-slate-400">
+                  Belum ada data kelompok pada periode aktif.
+                </td>
+              </tr>
+            <% } %>
+
+            <% kelompokList.forEach((k) => { %>
+              <tr class="hover:bg-slate-50/70 transition">
+                <td class="px-4 py-3.5">
+                  <p class="font-extrabold text-slate-900"><%= k.nama_kelompok %></p>
+                  <span class="text-[11px] font-bold <%= k.kategori_gender === 'Ikhwan' ? 'text-sky-700' : 'text-pink-700' %>"><%= k.kategori_gender %></span>
+                </td>
+                <td class="px-4 py-3.5">
+                  <p class="font-bold text-slate-800"><%= k.mentor_nama %></p>
+                  <p class="text-[11px] font-mono text-slate-500">NIM: <%= k.mentor_nim %></p>
+                </td>
+                <td class="px-4 py-3.5 text-center font-bold text-slate-700 tabular-nums">
+                  <%= k.jumlah_anggota %> / <%= k.kapasitas %>
+                </td>
+                <td class="px-4 py-3.5 text-center font-bold text-slate-800 tabular-nums">
+                  <%= k.total_terlaksana %> / <%= k.total_jadwal %> Sesi
+                </td>
+                <td class="px-4 py-3.5 text-center text-xs tabular-nums">
+                  <span class="font-extrabold text-emerald-700"><%= k.laporan_disetujui %></span> / <%= k.total_laporan %> Laporan
+                  <% if (k.laporan_terlambat > 0) { %>
+                    <span class="block text-[11px] font-semibold text-amber-600">(<%= k.laporan_terlambat %> terlambat)</span>
+                  <% } %>
+                </td>
+                <td class="px-4 py-3.5 text-center tabular-nums">
+                  <span class="px-2.5 py-0.5 rounded-lg font-mono text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
+                    <%= k.rata_kehadiran %>%
+                  </span>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% } %>
+</div>

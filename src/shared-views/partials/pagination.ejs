@@ -1,0 +1,35 @@
+<% if (pagination && pagination.totalPages > 1) { %>
+  <div class="px-5 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-600 tabular-nums">
+    <div>
+      Menampilkan <span class="font-bold text-slate-900"><%= pagination.from %></span>
+      s.d. <span class="font-bold text-slate-900"><%= pagination.to %></span>
+      dari <span class="font-bold text-slate-900"><%= pagination.total %></span> data
+    </div>
+
+    <div class="inline-flex items-center gap-1.5">
+      <% if (pagination.hasPrev) { %>
+        <a href="?page=<%= pagination.page - 1 %><%= typeof queryString !== 'undefined' && queryString ? '&' + queryString : '' %>"
+           class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 text-slate-700 font-bold hover:bg-slate-100 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+          <span>Sebelumnya</span>
+        </a>
+      <% } %>
+
+      <span class="px-3.5 py-1.5 rounded-xl bg-emerald-700 text-white font-bold shadow-2xs">
+        Hal. <%= pagination.page %> / <%= pagination.totalPages %>
+      </span>
+
+      <% if (pagination.hasNext) { %>
+        <a href="?page=<%= pagination.page + 1 %><%= typeof queryString !== 'undefined' && queryString ? '&' + queryString : '' %>"
+           class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 text-slate-700 font-bold hover:bg-slate-100 transition">
+          <span>Berikutnya</span>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </a>
+      <% } %>
+    </div>
+  </div>
+<% } %>

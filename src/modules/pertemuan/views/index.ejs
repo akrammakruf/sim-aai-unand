@@ -1,0 +1,296 @@
+<script id="pertemuan-groups-data" type="application/json"><%- JSON.stringify(groups || []) %></script>
+
+<div class="space-y-6" x-data="pertemuanIndexPage()">
+  <!-- Header Card -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Jadwal Pertemuan &amp; Absensi Mentoring</h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1">
+        Penjadwalan sesi halaqah mingguan dan pencatatan kehadiran peserta secara langsung.
+      </p>
+    </div>
+
+    <% if (can('pertemuan.manage') && groups.length > 0) { %>
+      <button type="button" @click="showCreateForm = !showCreateForm"
+              class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition shrink-0">
+        <svg x-show="!showCreateForm" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        <svg x-show="showCreateForm" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+        <span x-text="showCreateForm ? 'Tutup Form Jadwal' : 'Buat Jadwal Pertemuan'"></span>
+      </button>
+    <% } %>
+  </div>
+
+  <!-- Kartu Ringkasan -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <div class="flex items-center justify-between">
+        <p class="text-xs font-bold text-slate-500">Total Sesi</p>
+        <span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
+        </span>
+      </div>
+      <p class="text-3xl font-extrabold text-slate-900 mt-2.5 tabular-nums"><%= stats.total %></p>
+    </div>
+
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <div class="flex items-center justify-between">
+        <p class="text-xs font-bold text-sky-700">Terjadwal</p>
+        <span class="w-8 h-8 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+        </span>
+      </div>
+      <p class="text-3xl font-extrabold text-sky-700 mt-2.5 tabular-nums"><%= stats.terjadwal %></p>
+    </div>
+
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <div class="flex items-center justify-between">
+        <p class="text-xs font-bold text-emerald-700">Terlaksana</p>
+        <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </span>
+      </div>
+      <p class="text-3xl font-extrabold text-emerald-700 mt-2.5 tabular-nums"><%= stats.terlaksana %></p>
+    </div>
+
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <div class="flex items-center justify-between">
+        <p class="text-xs font-bold text-rose-700">Dibatalkan</p>
+        <span class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="15" y1="9" x2="9" y2="15" />
+            <line x1="9" y1="9" x2="15" y2="15" />
+          </svg>
+        </span>
+      </div>
+      <p class="text-3xl font-extrabold text-rose-600 mt-2.5 tabular-nums"><%= stats.dibatalkan %></p>
+    </div>
+  </div>
+
+  <!-- Form Buat Jadwal Pertemuan -->
+  <% if (can('pertemuan.manage') && groups.length > 0) { %>
+    <div x-show="showCreateForm" x-cloak x-transition
+         class="bg-white rounded-2xl border border-emerald-200/90 p-6 shadow-2xs">
+      <div class="border-b border-slate-100 pb-3.5 mb-4">
+        <h2 class="text-sm font-extrabold text-slate-900">Terbitkan Jadwal Pertemuan Baru</h2>
+        <p class="text-xs text-slate-500 mt-0.5">
+          Notifikasi jadwal otomatis dikirim ke seluruh mahasiswa anggota kelompok terpilih.
+        </p>
+      </div>
+
+      <form action="/pertemuan" method="POST" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Kelompok Asistensi *</label>
+          <select name="kelompok_id" x-model="selectedGroupId" @change="syncNextPertemuan()" required
+                  class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600">
+            <option value="">-- Pilih Kelompok --</option>
+            <% groups.forEach((g) => { %>
+              <option value="<%= g.id %>"><%= g.nama_kelompok %> (<%= g.kategori_gender %>) &mdash; <%= g.mentor_nama %></option>
+            <% }) %>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Pertemuan Ke- *</label>
+          <input type="number" name="pertemuan_ke" x-model="pertemuanKe" min="1" max="20" required
+                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Topik Materi *</label>
+          <input type="text" name="topik_materi" placeholder="Contoh: Ma'rifatullah & Urgensi Syahadatain" required
+                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Tanggal Pelaksanaan *</label>
+          <input type="date" name="tanggal" required
+                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Jam Mulai *</label>
+            <input type="time" name="waktu_mulai" value="16:00" required
+                   class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Jam Selesai *</label>
+            <input type="time" name="waktu_selesai" value="17:30" required
+                   class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Metode *</label>
+            <select name="metode" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600">
+              <option value="luring">Luring</option>
+              <option value="daring">Daring</option>
+            </select>
+          </div>
+          <div class="col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Lokasi / Link *</label>
+            <input type="text" name="lokasi" placeholder="Masjid Nurul Ilmi / Zoom" required
+                   class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+          </div>
+        </div>
+
+        <div class="sm:col-span-3 flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" @click="showCreateForm = false"
+                  class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+            Batal
+          </button>
+          <button type="submit"
+                  class="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+            Simpan &amp; Terbitkan Jadwal
+          </button>
+        </div>
+      </form>
+    </div>
+  <% } %>
+
+  <!-- Filter -->
+  <form method="GET" action="/pertemuan" class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <select name="kelompok_id" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600">
+      <option value="">Semua Kelompok</option>
+      <% groups.forEach((g) => { %>
+        <option value="<%= g.id %>" <%= String(filters.kelompok_id) === String(g.id) ? 'selected' : '' %>><%= g.nama_kelompok %> (<%= g.kategori_gender %>)</option>
+      <% }) %>
+    </select>
+
+    <select name="status_pertemuan" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600">
+      <option value="">Semua Status Pertemuan</option>
+      <option value="terjadwal" <%= filters.status_pertemuan === 'terjadwal' ? 'selected' : '' %>>Terjadwal</option>
+      <option value="terlaksana" <%= filters.status_pertemuan === 'terlaksana' ? 'selected' : '' %>>Terlaksana</option>
+      <option value="dibatalkan" <%= filters.status_pertemuan === 'dibatalkan' ? 'selected' : '' %>>Dibatalkan</option>
+    </select>
+
+    <div class="flex gap-2">
+      <button type="submit" class="flex-1 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition">
+        Terapkan Filter
+      </button>
+      <a href="/pertemuan" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl flex items-center transition">
+        Reset
+      </a>
+    </div>
+  </form>
+
+  <!-- Tabel Daftar Pertemuan -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50/80 text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+          <tr>
+            <th class="px-4 py-3.5 text-left">Kelompok &amp; Sesi</th>
+            <th class="px-4 py-3.5 text-left">Topik Materi &amp; Lokasi</th>
+            <th class="px-4 py-3.5 text-left">Waktu Pelaksanaan</th>
+            <th class="px-4 py-3.5 text-center">Kehadiran</th>
+            <th class="px-4 py-3.5 text-center">Status &amp; Laporan</th>
+            <th class="px-4 py-3.5 text-right">Aksi</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <% if (pertemuanList.length === 0) { %>
+            <tr>
+              <td colspan="6" class="px-4 py-10 text-center text-slate-400">
+                Belum ada jadwal pertemuan yang tercatat pada periode aktif.
+              </td>
+            </tr>
+          <% } %>
+
+          <% pertemuanList.forEach((p) => { %>
+            <% const tglStr = new Date(p.tanggal).toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }); %>
+            <tr class="hover:bg-slate-50/70 transition">
+              <td class="px-4 py-3.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-extrabold text-slate-900"><%= p.nama_kelompok %></span>
+                  <span class="px-2 py-0.5 rounded-md font-mono text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80">P<%= p.pertemuan_ke %></span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">Mentor: <%= p.mentor_nama %></p>
+              </td>
+              <td class="px-4 py-3.5">
+                <p class="font-bold text-slate-800"><%= p.topik_materi %></p>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] font-bold uppercase mr-1"><%= p.metode %></span>
+                  <%= p.lokasi %>
+                </p>
+              </td>
+              <td class="px-4 py-3.5 text-xs">
+                <p class="font-bold text-slate-800"><%= tglStr %></p>
+                <p class="text-slate-500 font-mono mt-0.5"><%= String(p.waktu_mulai).slice(0,5) %> - <%= String(p.waktu_selesai).slice(0,5) %> WIB</p>
+              </td>
+              <td class="px-4 py-3.5 text-center tabular-nums">
+                <span class="font-extrabold text-slate-900"><%= p.total_hadir %></span>
+                <span class="text-xs text-slate-500">/ <%= p.total_anggota %> Hadir</span>
+              </td>
+              <td class="px-4 py-3.5 text-center space-y-1">
+                <div>
+                  <% if (p.status_pertemuan === 'terlaksana') { %>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">Terlaksana</span>
+                  <% } else if (p.status_pertemuan === 'terjadwal') { %>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-800 border border-sky-200">Terjadwal</span>
+                  <% } else { %>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-800 border border-rose-200">Dibatalkan</span>
+                  <% } %>
+                </div>
+                <div class="text-[11px]">
+                  <% if (p.laporan_id) { %>
+                    <span class="text-emerald-700 font-bold uppercase">Laporan: <%= p.status_laporan %></span>
+                  <% } else { %>
+                    <span class="text-slate-400">Belum ada laporan</span>
+                  <% } %>
+                </div>
+              </td>
+              <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                <a href="/pertemuan/<%= p.id %>"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+                  <span><%= can('absensi.manage') ? 'Input Absensi & Detail' : 'Lihat Detail' %></span>
+                </a>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('alpine:init', () => {
+    Alpine.data('pertemuanIndexPage', () => {
+      let groups = [];
+      try {
+        const el = document.getElementById('pertemuan-groups-data');
+        if (el) groups = JSON.parse(el.textContent);
+      } catch (e) {}
+
+      return {
+        showCreateForm: false,
+        selectedGroupId: groups.length === 1 ? String(groups[0].id) : '',
+        pertemuanKe: groups.length === 1 ? groups[0].next_pertemuan_ke : 1,
+        groups,
+        syncNextPertemuan() {
+          const found = this.groups.find((g) => String(g.id) === String(this.selectedGroupId));
+          if (found) {
+            this.pertemuanKe = found.next_pertemuan_ke;
+          }
+        }
+      };
+    });
+  });
+</script>

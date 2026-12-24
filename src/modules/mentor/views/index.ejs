@@ -1,0 +1,305 @@
+<script id="mentor-prodi-data" type="application/json"><%- JSON.stringify(prodi || []) %></script>
+
+<div class="space-y-6" x-data="mentorPage()">
+  <!-- Header Card -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Data Mentor &amp; Kapasitas Binaan</h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1">
+        Pengelolaan asisten pendamping kelompok Ikhwan dan Akhwat beserta kuota maksimal peserta per mentor.
+      </p>
+    </div>
+
+    <button type="button" @click="showAddForm = !showAddForm"
+            class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition shrink-0">
+      <svg x-show="!showAddForm" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+      </svg>
+      <svg x-show="showAddForm" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+      <span x-text="showAddForm ? 'Tutup Form Tambah' : 'Tambah Mentor Baru'"></span>
+    </button>
+  </div>
+
+  <!-- Kartu Ringkasan -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-slate-500">Total Mentor Terdaftar</p>
+      <p class="text-3xl font-extrabold text-slate-900 mt-2 tabular-nums"><%= stats.total %></p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-sky-700">Mentor Aktif Ikhwan (L)</p>
+      <p class="text-3xl font-extrabold text-sky-700 mt-2 tabular-nums"><%= stats.aktifIkhwan %></p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-pink-700">Mentor Aktif Akhwat (P)</p>
+      <p class="text-3xl font-extrabold text-pink-700 mt-2 tabular-nums"><%= stats.aktifAkhwat %></p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <p class="text-xs font-bold text-emerald-700">Kuota Tampung Aktif</p>
+      <p class="text-3xl font-extrabold text-emerald-700 mt-2 tabular-nums">
+        <%= stats.totalKapasitasAktif %> <span class="text-xs font-semibold text-slate-400">peserta</span>
+      </p>
+    </div>
+  </div>
+
+  <!-- Form Tambah Mentor Baru (Collapsible) -->
+  <div x-show="showAddForm" x-cloak x-transition
+       class="bg-white rounded-2xl border border-emerald-200/90 p-6 shadow-2xs">
+    <div class="border-b border-slate-100 pb-3.5 mb-4">
+      <h2 class="text-sm font-extrabold text-slate-900">Registrasi Mentor / Asisten Baru</h2>
+      <p class="text-xs text-slate-500 mt-0.5">
+        Akun login mentor otomatis dibuat dengan kata sandi bawaan sama dengan NIM.
+      </p>
+    </div>
+
+    <form action="/mentor" method="POST" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">NIM Mentor *</label>
+        <input type="text" name="nim" placeholder="Contoh: 2311521005" required
+               class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">Nama Lengkap &amp; Gelar *</label>
+        <input type="text" name="nama_lengkap" placeholder="Nama lengkap mentor" required
+               class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">Email Aktif *</label>
+        <input type="email" name="email" placeholder="mentor@student.unand.ac.id" required
+               class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">Kategori / Gender *</label>
+        <select name="jenis_kelamin" required
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600">
+          <option value="">-- Pilih --</option>
+          <option value="L">Ikhwan (Laki-laki)</option>
+          <option value="P">Akhwat (Perempuan)</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">Program Studi *</label>
+        <select name="prodi_id" required
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600">
+          <option value="">-- Pilih Program Studi --</option>
+          <% prodi.forEach((p) => { %>
+            <option value="<%= p.id %>"><%= p.kode_fakultas %> - <%= p.nama_prodi %></option>
+          <% }) %>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">No. WhatsApp</label>
+          <input type="text" name="no_hp" placeholder="08xxxxxxxxxx"
+                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Kuota Maks *</label>
+          <input type="number" name="kapasitas_maks" value="15" min="3" max="30" required
+                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+        </div>
+      </div>
+
+      <div class="sm:col-span-3 flex justify-end gap-2 pt-2 border-t border-slate-100">
+        <button type="button" @click="showAddForm = false"
+                class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+          Batal
+        </button>
+        <button type="submit"
+                class="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+          Simpan Data Mentor
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Filter -->
+  <form method="GET" action="/mentor" class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs grid grid-cols-1 sm:grid-cols-4 gap-3">
+    <input type="text" name="search" value="<%= filters.search %>" placeholder="Cari NIM / Nama Mentor..."
+           class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600" />
+
+    <select name="jenis_kelamin" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600">
+      <option value="">Semua Kategori</option>
+      <option value="L" <%= filters.jenis_kelamin === 'L' ? 'selected' : '' %>>Ikhwan (L)</option>
+      <option value="P" <%= filters.jenis_kelamin === 'P' ? 'selected' : '' %>>Akhwat (P)</option>
+    </select>
+
+    <select name="status_aktif" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600">
+      <option value="">Semua Status</option>
+      <option value="1" <%= filters.status_aktif === '1' ? 'selected' : '' %>>Aktif</option>
+      <option value="0" <%= filters.status_aktif === '0' ? 'selected' : '' %>>Nonaktif</option>
+    </select>
+
+    <div class="flex gap-2">
+      <button type="submit" class="flex-1 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition">
+        Filter
+      </button>
+      <a href="/mentor" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl flex items-center transition">
+        Reset
+      </a>
+    </div>
+  </form>
+
+  <!-- Tabel Mentor -->
+  <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50/80 text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+          <tr>
+            <th class="px-4 py-3.5 text-left">Mentor</th>
+            <th class="px-4 py-3.5 text-center">Kategori</th>
+            <th class="px-4 py-3.5 text-left">Prodi &amp; Kontak</th>
+            <th class="px-4 py-3.5 text-center">Beban Binaan Aktif</th>
+            <th class="px-4 py-3.5 text-center">Status</th>
+            <th class="px-4 py-3.5 text-right">Aksi</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <% if (mentorList.length === 0) { %>
+            <tr>
+              <td colspan="6" class="px-4 py-10 text-center text-slate-400">Belum ada data mentor yang sesuai filter.</td>
+            </tr>
+          <% } %>
+
+          <% mentorList.forEach((m) => { %>
+            <% const mInit = String(m.nama_lengkap || 'M').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase(); %>
+            <tr class="hover:bg-slate-50/70 transition">
+              <td class="px-4 py-3.5">
+                <div class="flex items-center gap-3">
+                  <div class="w-8 h-8 rounded-full <%= m.jenis_kelamin === 'L' ? 'bg-sky-100 text-sky-800' : 'bg-pink-100 text-pink-800' %> font-bold text-xs flex items-center justify-center shrink-0">
+                    <%= mInit %>
+                  </div>
+                  <div>
+                    <p class="font-bold text-slate-900"><%= m.nama_lengkap %></p>
+                    <p class="text-[11px] text-slate-500 font-mono"><%= m.nim %> &bull; <span class="font-sans"><%= m.email %></span></p>
+                  </div>
+                </div>
+              </td>
+              <td class="px-4 py-3.5 text-center">
+                <% if (m.jenis_kelamin === 'L') { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-800 border border-sky-200">Ikhwan (L)</span>
+                <% } else { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-pink-50 text-pink-800 border border-pink-200">Akhwat (P)</span>
+                <% } %>
+              </td>
+              <td class="px-4 py-3.5 text-xs">
+                <p class="text-slate-800 font-semibold">
+                  <span class="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[10px] font-bold mr-1"><%= m.kode_fakultas %></span>
+                  <%= m.nama_prodi %>
+                </p>
+                <p class="text-slate-500 font-mono mt-0.5"><%= m.no_hp || 'No. HP belum diisi' %></p>
+              </td>
+              <td class="px-4 py-3.5 text-center tabular-nums">
+                <span class="font-extrabold text-slate-900"><%= m.total_binaan %></span>
+                <span class="text-slate-400 text-xs">/ <%= m.kapasitas_maks %> peserta</span>
+                <p class="text-[11px] text-emerald-700 font-semibold">(<%= m.jumlah_kelompok %> kelompok)</p>
+              </td>
+              <td class="px-4 py-3.5 text-center">
+                <% if (m.status_aktif === 1) { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">Aktif</span>
+                <% } else { %>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Nonaktif</span>
+                <% } %>
+              </td>
+              <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                <button type="button"
+                        @click='openEdit(<%- JSON.stringify({
+                          id: m.id,
+                          nim: m.nim,
+                          nama_lengkap: m.nama_lengkap,
+                          prodi_id: m.prodi_id,
+                          no_hp: m.no_hp || "",
+                          kapasitas_maks: m.kapasitas_maks,
+                          status_aktif: m.status_aktif
+                        }) %>)'
+                        class="px-3 py-1.5 text-xs font-bold bg-slate-50 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200 hover:border-emerald-200 rounded-xl transition">
+                  Ubah Kuota / Status
+                </button>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal Edit Mentor -->
+  <div x-show="editModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div @click.away="editModal = null" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+      <h3 class="text-base font-extrabold text-slate-900">Perbarui Data Mentor (<span class="font-mono" x-text="editModal?.nim"></span>)</h3>
+      <form :action="`/mentor/${editModal?.id}/update`" method="POST" class="mt-4 space-y-4">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Nama Lengkap</label>
+          <input type="text" name="nama_lengkap" x-model="editModal.nama_lengkap" required
+                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Program Studi</label>
+          <select name="prodi_id" x-model="editModal.prodi_id" required
+                  class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+            <% prodi.forEach((p) => { %>
+              <option value="<%= p.id %>"><%= p.kode_fakultas %> - <%= p.nama_prodi %></option>
+            <% }) %>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">No. WhatsApp</label>
+            <input type="text" name="no_hp" x-model="editModal.no_hp"
+                   class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Kuota Maksimal</label>
+            <input type="number" name="kapasitas_maks" x-model="editModal.kapasitas_maks" min="3" max="30" required
+                   class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Status Keaktifan</label>
+          <select name="status_aktif" x-model="editModal.status_aktif"
+                  class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+            <option value="1">Aktif (Tersedia untuk Pembagian Kelompok)</option>
+            <option value="0">Nonaktif</option>
+          </select>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" @click="editModal = null"
+                  class="px-4 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">
+            Batal
+          </button>
+          <button type="submit"
+                  class="px-4 py-2 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl transition">
+            Simpan Perubahan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('alpine:init', () => {
+    Alpine.data('mentorPage', () => ({
+      showAddForm: false,
+      editModal: null,
+      openEdit(data) {
+        this.editModal = { ...data };
+      }
+    }));
+  });
+</script>
